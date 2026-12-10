@@ -1,0 +1,39 @@
+import 'dotenv/config';
+import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import httpProxy from 'http-proxy';
+
+export function createGateway({ apiPort, sitePort }) {
+  const proxy = httpProxy.createProxyServer({ prependPath: false });
+  function upstream(request) {
+    const path = request.url.split('?')[0];
+    const api = /^\/(?:api\/v1|admin)(?:\/|$)/.test(path);
+    return { target: 'http://127.0.0.1:' + (api ? apiPort : sitePort) };
+  }
+
+  const server = createServer((request, response) => {
+    proxy.web(request, response, upstream(request), () => {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(502, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      response.end('Local upstream unavailable');
+    });
+  });
+  server.on('upgrade', (request, socket, head) => {
+    proxy.ws(request, socket, head, upstream(request), () => socket.destroy());
+  });
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const origin = new URL(process.env.FRONTEND_URL || 'http://localhost:3000');
+  if (origin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(origin.hostname)) {
+    throw new Error('FRONTEND_URL must be a local HTTP origin for the local gateway.');
+  }
+  const server = createGateway({ apiPort: process.env.PORT || 8080, sitePort: 3001 });
+  server.listen(Number(origin.port || 80), '127.0.0.1', () => {
+    console.log('Local festival gateway listening at ' + origin.origin);
+  });
+}
