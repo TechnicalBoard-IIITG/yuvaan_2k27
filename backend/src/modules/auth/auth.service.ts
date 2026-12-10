@@ -18,7 +18,7 @@ async function assignFactionIfAvailable(
 ): Promise<void> {
   // Only one faction-assignment decision can run at a time.
   // This lock is shared across application instances using PostgreSQL.
-  await tx.$queryRaw`
+  await tx.$executeRaw`
     SELECT pg_advisory_xact_lock(735219841)
   `;
 

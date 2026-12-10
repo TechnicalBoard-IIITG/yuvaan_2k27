@@ -44,6 +44,9 @@ jobs:
       REDIS_URL: redis://localhost:6379
       SESSION_SECRET: ci-only-disposable-session-secret-000000
       RESEND_API_KEY: re_ci_placeholder
+      SUPERADMIN_NAME: CI Admin
+      SUPERADMIN_EMAIL: ci@yuvaan.test
+      SUPERADMIN_PASSWORD: disposable-ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,10 +58,12 @@ jobs:
       - run: npx --no-install prisma generate --config prisma7.config.ts
       - run: npx --no-install prisma migrate deploy --config prisma7.config.ts
       - run: npm run build
-      - name: Check the running API
+      - run: npm run bootstrap:superadmin
+      - name: Check the running API and session
         run: |
           node dist/server.js &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
             http://localhost:8080/api/v1/health | jq -e '.success and .data.database == "connected"'
+          npm test
