@@ -28,3 +28,15 @@ The shared Navbar and Footer provide navigation and fixed copy. The homepage mou
 | Merchandise | String ID, title, tag, formatted price and image. Map decimal price to the displayed rupee string. | Keep MERCH_ITEMS order. All three products currently reference /tshirt-1.png. The Luffy/Zoro illustrations are page decoration. |
 | Teams | Team ID, name, faction label, description, color, accent and symbol. Members have numeric ID, name, alias, character, role, threat, ability, status and optional photo. | Preserve team and member array order. Team previews take the first three members. Scope source member IDs to the team and retain photo/initials behavior. |
 | Contact | Use channel code and inquiry type value as keys. Channels carry role, title, email, phone, location and badge color. Types have label, icon and color. | Source order drives cards and dropdown options. Persist a type value independently of its label. |
+
+## User actions and their current effects
+
+| Entry point | What happens today | Integration implication |
+| --- | --- | --- |
+| Contact form on /contact | Submit prevents navigation, shows success for 4.5 seconds and clears name, email, college, category and message. | This is the public write to implement. Store an inquiry and acknowledge its ID before clearing. Preserve the draft on failure. The separate ContactInquiryForm component is outside this route. |
+| Event card and detail | Featured links open slug pages. The canvas opens a comic viewer. The detail CTA goes to /contact. | Opening either view or contacting organizers creates no EventRegistration. Keep registration and attendance as distinct backend actions. |
+| Merchandise | Choose a product and size. Done closes the dialog and the page gives desk pickup information. | Selection generates no order or payment. Treat this route as a catalog. |
+| Schedule | Day and event selectors update local state. Home links include a day query and fragment, while the schedule page initializes on day 1. | Preserve day keys and slot order. Capture the existing deep-link behavior in preview comparisons. |
+| Gallery and teams | Filtering, lightbox navigation, opening a team or selecting a member update local UI state. | These actions need published records and stable identities. They require no write endpoint. |
+| Game entry | Navbar and home open an informational modal with an unconfigured destination. | Opening it starts no game session and joins no faction. |
+| Contact links and sponsor inquiry | Email and telephone links invoke device handlers, location opens Maps, and the sponsor inquiry links to /contact. | Keep these destinations distinct from a submitted inquiry. |
