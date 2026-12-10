@@ -18,7 +18,7 @@ async function startServer(): Promise<void> {
     const { default: app } = await import("./app.js");
     server = createServer(app);
 
-    server.listen(Number(process.env.PORT ?? 8080), () => {
+    server.listen({ port: Number(process.env.PORT ?? 8080), host: process.env.HOST }, () => {
       console.info(`Yuvaan API listening on port ${process.env.PORT ?? 8080}`);
     });
 
