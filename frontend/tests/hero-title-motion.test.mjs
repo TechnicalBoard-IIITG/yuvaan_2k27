@@ -35,36 +35,33 @@ function mount({ enabled = true, mobile = false } = {}) {
   };
 }
 
-test('scrolling grows YUVAAN and shrinks ENTER THE; reverse scroll restores both', () => {
-  const app = mount(); app.settle();
-  assert.equal(Number(app.values.get('--brand-scale')), 1);
-  app.scroll(250);
-  assert.ok(Number(app.values.get('--brand-scale')) > 1.09);
-  assert.ok(Number(app.values.get('--prelude-scale')) < .91);
-  assert.ok(Number(app.values.get('--verse-scale')) < .91);
-  assert.ok(parseFloat(app.values.get('--satellite-y')) > 20);
-  assert.ok(Math.abs(Number(app.values.get('--brand-scale')) - (1 + .22 * 250 / 800 / .65)) < .001, 'YUVAAN keeps its existing zoom');
-  assert.deepEqual([...app.values.keys()].sort(), ['--brand-scale', '--comic-scale', '--comic-y', '--prelude-scale', '--satellite-y', '--verse-scale']);
-  assert.ok(Number(app.values.get('--comic-scale')) < 1.4);
-  assert.ok(parseFloat(app.values.get('--comic-y')) > 20);
+test('scroll reveals the outer rails and reversing restores the initial layout', () => {
+  const app = mount();
+  function assertReveal(expected) {
+    assert.equal(app.values.get('--side-rail-fr'), expected + 'fr');
+    assert.equal(Number(app.values.get('--side-rail-opacity')), expected);
+  }
+  app.settle();
+  assertReveal(0);
+  app.scroll(200);
+  assertReveal(0.15625);
+  app.scroll(800);
+  assertReveal(1);
   app.scroll(0);
-  assert.ok(Math.abs(Number(app.values.get('--brand-scale')) - 1) < .001);
-  assert.ok(Math.abs(Number(app.values.get('--prelude-scale')) - 1) < .001);
-  assert.ok(Math.abs(Number(app.values.get('--verse-scale')) - 1) < .001);
-  assert.ok(parseFloat(app.values.get('--satellite-y')) < .1);
+  assertReveal(0);
   assert.equal(app.hero.dataset.running, 'true');
-  assert.ok(Math.abs(Number(app.values.get('--comic-scale')) - 1.44) < .001);
-  assert.ok(parseFloat(app.values.get('--comic-y')) < .1);
   app.dispose();
-  assert.equal(app.values.size, 0); assert.equal(app.frames.size, 0); assert.equal(app.listeners.size, 0);
+  assert.equal(app.values.size, 0);
+  assert.equal(app.frames.size, 0);
+  assert.equal(app.listeners.size, 0);
 });
 
-test('mobile scales stay bounded and no pause button is rendered', () => {
-  const app = mount({ mobile: true }); app.scroll(500);
-  assert.ok(Number(app.values.get('--brand-scale')) <= 1.14);
-  assert.ok(Number(app.values.get('--prelude-scale')) >= .82);
-  assert.ok(Number(app.values.get('--verse-scale')) >= .82);
-  assert.ok(parseFloat(app.values.get('--satellite-y')) <= 24);
+test('mobile rail reveal clamps at both ends and the hero has no pause button', () => {
+  const app = mount({ mobile: true });
+  app.scroll(1200);
+  assert.equal(app.values.get('--side-rail-fr'), '1fr');
+  app.scroll(-100);
+  assert.equal(app.values.get('--side-rail-fr'), '0fr');
   const nodes = [];
   const visit = node => { if (!node || typeof node !== 'object') return; nodes.push(node.type); const children = node.props?.children; (Array.isArray(children) ? children : [children]).forEach(visit); };
   visit(app.tree); assert.equal(nodes.includes('button'), false);

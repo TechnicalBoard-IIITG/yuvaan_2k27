@@ -6,6 +6,11 @@ import ts from 'typescript';
 
 // Exercise the real effect code with deterministic browser event/RAF doubles.
 // These tests do not claim to simulate native touch scrolling or GPU rendering.
+class Element {
+  constructor(interactive = false) { this.interactive = interactive; }
+  closest() { return this.interactive ? this : null; }
+}
+
 function mountTrails({ enabled = true, fine = true, lowPower = false } = {}) {
   const listeners = new Map();
   const frames = new Map();
@@ -18,23 +23,27 @@ function mountTrails({ enabled = true, fine = true, lowPower = false } = {}) {
     stroke() { draws++; strokes.push({ ...path, color: this.strokeStyle, width: this.lineWidth, alpha: this.globalAlpha }); },
   };
   const canvas = { getContext: () => context };
+  const cursor = { dataset: {}, style: { setProperty() {} } };
+  function render(type, props) {
+    if (props.ref) props.ref.current = type === 'canvas' ? canvas : cursor;
+  }
   const eventTarget = {
     addEventListener(name, fn, options) { listeners.set(name, { fn, options }); },
     removeEventListener(name) { listeners.delete(name); },
   };
-  const document = { ...eventTarget, hidden: false };
+  const document = { ...eventTarget, hidden: false, documentElement: { classList: { toggle() {}, remove() {} } } };
   const exports = {};
   const environment = {
-    exports, document, window: eventTarget,
+    exports, Element, document, window: eventTarget,
     innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
     navigator: { hardwareConcurrency: lowPower ? 2 : 8 },
     performance: { now: () => now },
-    matchMedia: () => ({ matches: fine }),
+    matchMedia: () => ({ ...eventTarget, matches: fine }),
     requestAnimationFrame(fn) { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
     require(name) {
-      if (name === 'react') return { useRef: () => ({ current: canvas }), useEffect: fn => { effect = fn; } };
-      if (name === 'react/jsx-runtime') return { jsx() {} };
+      if (name === 'react') return { useRef: () => ({ current: null }), useEffect: fn => { effect = fn; } };
+      if (name === 'react/jsx-runtime') return { jsx: render, jsxs: render };
       if (name === './useMotion') return { useMotion: () => ({ enabled }) };
       throw new Error(name);
     },
@@ -43,7 +52,7 @@ function mountTrails({ enabled = true, fine = true, lowPower = false } = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(compiled, environment);
   exports.PointerTrails(); cleanup = effect();
-  const target = { closest: selector => selector === '[data-trail-area]' ? {} : null };
+  const target = new Element();
   return {
     listeners, frames, document, canvas,
     strokes: () => strokes,
@@ -99,7 +108,7 @@ test('desktop requires a fine hovering mouse and avoids interactive controls', (
   const app = mountTrails();
   app.fire('pointermove', { pointerType: 'touch', clientX: 40, clientY: 40 });
   assert.equal(app.frames.size, 0);
-  app.fire('pointermove', { pointerType: 'mouse', clientX: 40, clientY: 40, target: { closest: () => ({}) } });
+  app.fire('pointermove', { pointerType: 'mouse', clientX: 40, clientY: 40, target: new Element(true) });
   assert.equal(app.frames.size, 0);
   app.fire('pointermove', { pointerType: 'mouse', clientX: 40, clientY: 40 });
   assert.equal(app.tick(), 3);
@@ -133,7 +142,7 @@ test('marker color changes with distance and strokes do not bridge controls', ()
   const ink = app.strokes().filter(s => s.color.startsWith('rgb'));
   assert.ok(new Set(ink.map(s => s.color)).size > 10);
   assert.ok(ink.every(s => s.width > 0 && s.width < 12 && s.alpha <= .72));
-  app.fire('pointermove', { pointerType: 'mouse', clientX: 560, clientY: 200, target: { closest: () => ({}) } });
+  app.fire('pointermove', { pointerType: 'mouse', clientX: 560, clientY: 200, target: new Element(true) });
   app.fire('pointermove', { pointerType: 'mouse', clientX: 750, clientY: 200 });
   app.tick();
   assert.ok(app.strokes().every(s => Math.hypot(s.end.x - s.start.x, s.end.y - s.start.y) < 50));
