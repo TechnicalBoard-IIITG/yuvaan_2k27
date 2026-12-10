@@ -177,6 +177,14 @@ model EventCategory {
 }
 
 model Event {
+  shortDescription   String?
+  festivalDay        Int?
+  timeLabel          String?
+  rules              String[] @default([])
+  teamSize           String?
+  registrationLabel  String?
+  sortOrder          Int @default(0)
+  programmeSlots     ProgrammeSlot[]
   id          String      @id @default(cuid())
   title       String
   slug        String      @unique
@@ -240,6 +248,10 @@ model EventSchedule {
 }
 
 model Faction {
+  element            String?
+  tagline            String?
+  pointsHighlight    String?
+  sortOrder          Int @default(0)
   id          String  @id @default(cuid())
   name        String  @unique
   slug        String  @unique
@@ -427,6 +439,8 @@ model GameChallenge {
 }
 
 model Sponsor {
+  category           String?
+  placeholderView    String?
   id          String  @id @default(cuid())
   name        String
   slug        String  @unique
@@ -446,6 +460,10 @@ model Sponsor {
 }
 
 model Team {
+  factionLabel       String?
+  color              String?
+  accent             String?
+  symbol             String?
   id          String  @id @default(cuid())
   name        String
   slug        String  @unique
@@ -464,6 +482,11 @@ model Team {
 }
 
 model TeamMember {
+  alias              String?
+  character          String?
+  threat             String?
+  ability            String?
+  statusLabel        String?
   id          String  @id @default(cuid())
   teamId      String
   name        String
@@ -486,7 +509,7 @@ model GalleryImage {
   id          String   @id @default(cuid())
   title       String
   description String?
-  imageUrl    String
+  imageUrl    String?
   altText     String
   category    String?
   eventYear   Int
@@ -501,6 +524,7 @@ model GalleryImage {
 }
 
 model Merchandise {
+  tag                String?
   id             String   @id @default(cuid())
   name           String
   slug           String   @unique
@@ -537,4 +561,52 @@ model Announcement {
   @@index([expiresAt])
   @@index([category])
   @@map("announcements")
+}
+// Public programme entries can describe a ceremony or a single start time.
+// Operational EventSchedule rows require a competition and a complete time interval.
+model ProgrammeSlot {
+  id          String @id @default(cuid())
+  view        String
+  day         Int
+  timeLabel   String
+  title       String
+  category    String
+  venue       String
+  description String
+  sortOrder   Int
+  eventId     String?
+  event       Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([view, day, sortOrder])
+  @@map("programme_slots")
+}
+
+model ContactChannel {
+  id       String @id
+  role     String
+  title    String
+  email    String
+  phone    String
+  location String
+  color    String
+  sortOrder Int
+
+  @@map("contact_channels")
+}
+
+model InquiryCategory {
+  id        String @id
+  label     String
+  icon      String
+  color     String
+  sortOrder Int
+
+  @@map("inquiry_categories")
+}
+
+// Keep the import key even if an administrator deletes or renames the record.
+model FixtureImport {
+  key String @id
+
+  @@map("fixture_imports")
 }

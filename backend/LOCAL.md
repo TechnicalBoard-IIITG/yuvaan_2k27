@@ -25,3 +25,15 @@ Use http://localhost:3000 as the browser origin. With the API running, prepare t
 The gateway forwards public pages, Next.js assets and development WebSocket upgrades to port 3001. It forwards /api/v1 and /admin, including their subpaths, to Express. The current Express app returns its JSON 404 at /admin until the dashboard is implemented. FRONTEND_URL in backend/.env sets both the gateway origin and the API's accepted browser origin. Open that exact hostname and port for cookie-based actions. A 502 means the chosen upstream could not serve the request.
 
 To verify routing and the complete login/logout flow through the gateway, run `TEST_VIA_GATEWAY=1 npm test` from backend/. CI also checks a real Next.js page and one of its production JavaScript assets through that address.
+
+## Import festival content
+
+After generating the Prisma client and applying migrations, run the importer from backend/. Supply a reference date for day one. The frontend specifies February 2027 without exact dates. For example, this local rehearsal uses February 1 in Asia/Kolkata.
+
+```sh
+FESTIVAL_DAY_ONE=2027-02-01 npm run import:festival
+```
+
+Imported events start as drafts. Review their calendar dates before publishing. Day, time and registration labels retain their original wording. ProgrammeSlot keeps the home and race schedules in distinct ordered views, including slots with no matching competition. Sponsor placeholders are inactive and tagged by view. Gallery items can represent a caption awaiting its photograph.
+
+The importer reads the frontend source literals and commits all tables together. Each fixture has a persistent import key. Re-running imports newly added identities while preserving existing edits and deletions, including renamed event slugs. A conflicting existing primary key or unique slug on the first import aborts the transaction. Changing the reference date on a rerun leaves existing event dates intact.

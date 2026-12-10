@@ -82,6 +82,14 @@ jobs:
       - run: npx --no-install prisma generate --config prisma7.config.ts
       - run: npx --no-install prisma migrate deploy --config prisma7.config.ts
       - run: npm run build
+      - name: Verify festival import in an isolated database
+        env:
+          PGPASSWORD: ci_password
+          DATABASE_URL: postgresql://postgres:ci_password@localhost:5432/yuvaan_import_test
+        run: |
+          createdb -h localhost -U postgres yuvaan_import_test
+          npx --no-install prisma migrate deploy --config prisma7.config.ts
+          node --import tsx --test tests/import/festival.test.mjs
       - run: npm run bootstrap:superadmin
       - name: Check the running API and session
         run: |
