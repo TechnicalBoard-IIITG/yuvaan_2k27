@@ -20,6 +20,27 @@ jobs:
       - run: npm ci
       - run: node --test tests/*.test.mjs
       - run: npm run build
+      - name: Check public pages and assets through the gateway
+        run: |
+          npm ci --prefix ../backend
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3001 &
+          site_pid=$!
+          node ../backend/scripts/local-gateway.mjs &
+          gateway_pid=$!
+          trap 'kill "$site_pid" "$gateway_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
+            http://localhost:3000/events -o "$RUNNER_TEMP/events.html"
+          node --input-type=module - "$RUNNER_TEMP/events.html" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const html = readFileSync(process.argv[2], 'utf8');
+          assert.match(html, /<title>Yuvaan/i);
+          const asset = html.match(/src="(\/_next\/static\/[^"]+\.js)"/);
+          assert.ok(asset, 'Expected a Next.js script in the events page');
+          const response = await fetch('http://localhost:3000' + asset[1]);
+          assert.equal(response.status, 200);
+          assert.match(response.headers.get('content-type'), /javascript/);
+          JS
 
   backend:
     runs-on: ubuntu-latest
@@ -43,6 +64,9 @@ jobs:
       DATABASE_URL: postgresql://postgres:ci_password@localhost:5432/yuvaan
       REDIS_URL: redis://localhost:6379
       SESSION_SECRET: ci-only-disposable-session-secret-000000
+      HOST: 127.0.0.1
+      FRONTEND_URL: http://localhost:3000
+      TEST_VIA_GATEWAY: '1'
       RESEND_API_KEY: re_ci_placeholder
       SUPERADMIN_NAME: CI Admin
       SUPERADMIN_EMAIL: ci@yuvaan.test
@@ -63,7 +87,9 @@ jobs:
         run: |
           node dist/server.js &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          node scripts/local-gateway.mjs &
+          gateway_pid=$!
+          trap 'kill "$server_pid" "$gateway_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
-            http://localhost:8080/api/v1/health | jq -e '.success and .data.database == "connected"'
+            http://localhost:3000/api/v1/health | jq -e '.success and .data.database == "connected"'
           npm test
