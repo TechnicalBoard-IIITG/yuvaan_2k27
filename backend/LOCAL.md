@@ -17,3 +17,9 @@ Run bootstrap only for the first superadmin. Find its generated email and passwo
 The API listens on 127.0.0.1:8080 with the generated settings. PostgreSQL listens on 127.0.0.1:5433 and Redis on 127.0.0.1:6379. Use docker compose stop to stop both data services while retaining their volumes.
 
 With the API running, use a second terminal in backend/ to run `npm test`. It logs in using the local superadmin credentials, reads the authenticated user, logs out with a CSRF token and checks that reusing the old cookie returns HTTP 401.
+
+## Festival gateway
+
+Use http://localhost:3000 as the browser origin. With the API running, prepare the public site once with `npm --prefix ../frontend ci` and `npm --prefix ../frontend run build` from backend/. Start `npm run site` and `npm run gateway` in separate terminals in backend/. Use Ctrl+C in each terminal to stop that process. For frontend development, `npm --prefix ../frontend run dev -- --hostname 127.0.0.1 --port 3001` can serve the public site on the same internal port.
+
+The gateway forwards public pages, Next.js assets and development WebSocket upgrades to port 3001. It forwards /api/v1 and /admin, including their subpaths, to Express. The current Express app returns its JSON 404 at /admin until the dashboard is implemented. FRONTEND_URL in backend/.env sets both the gateway origin and the API's accepted browser origin. Open that exact hostname and port for cookie-based actions. A 502 means the chosen upstream could not serve the request.
