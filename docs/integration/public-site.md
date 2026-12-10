@@ -40,3 +40,13 @@ The shared Navbar and Footer provide navigation and fixed copy. The homepage mou
 | Gallery and teams | Filtering, lightbox navigation, opening a team or selecting a member update local UI state. | These actions need published records and stable identities. They require no write endpoint. |
 | Game entry | Navbar and home open an informational modal with an unconfigured destination. | Opening it starts no game session and joins no faction. |
 | Contact links and sponsor inquiry | Email and telephone links invoke device handlers, location opens Maps, and the sponsor inquiry links to /contact. | Keep these destinations distinct from a submitted inquiry. |
+
+## Admin editing scope
+
+Use Event, EventCategory and EventSchedule for the program. Preserve the public slugs and add mappings for rules, team size, registration labels, day labels and preview ordering. Agree on festival dates and timezone before converting display times into timestamps. Review the two schedule lists side by side before linking slots to events.
+
+Use Faction, Sponsor, Team, TeamMember, GalleryImage and Merchandise for directory content. Map each field above and explicitly model missing editorial fields such as faction lore, team aliases and merchandise tags. Contact channels, inquiry categories and submitted inquiries need storage if staff will manage them. Keep placeholder sponsor entries out of confirmed listings. Gallery captions and photo descriptions can share a value where the imported copy agrees.
+
+Staff can manage registrations and attendance, users and roles, games and challenges, point transactions and announcements as operational records. None of the mapped screens currently renders live standings or announces a recorded attendance. Keep derived rankings under the ledger service. Expose role changes only through the existing superadmin operation.
+
+Keep comic issue themes, track geometry, character illustrations, color classes, motion, placeholders, navigation and fixed section copy in the presentation layer. Store content image references separately. Recheck the catalog against the route tree whenever a public page is added.
