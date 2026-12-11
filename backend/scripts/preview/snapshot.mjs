@@ -6,13 +6,14 @@ const published = { where: { isPublished: true }, orderBy };
 const shared = 'lib/data/festivalData.ts';
 
 export async function snapshot() {
-  const [events, slots, factions, sponsors, gallery, teams, merch, channels, inquiries] =
+  const [events, slots, factions, sponsors, gallery, teams, merch, channels, inquiries, version] =
     await prisma.$transaction([
       prisma.event.findMany({ where: { status: 'PUBLISHED', category: { isActive: true } }, include: { category: true }, orderBy }),
       prisma.programmeSlot.findMany({ orderBy }), prisma.faction.findMany(active),
       prisma.sponsor.findMany({ where: { OR: [{ isActive: true }, { placeholderView: { not: null } }] }, orderBy }),
       prisma.galleryImage.findMany(published), prisma.team.findMany({ ...active, include: { members: active } }),
       prisma.merchandise.findMany(published), prisma.contactChannel.findMany({ orderBy }), prisma.inquiryCategory.findMany({ orderBy }),
+      prisma.publicContentRevision.findUniqueOrThrow({ where: { singleton: true } }),
     ], { isolationLevel: 'RepeatableRead' });
 
   const sponsorItem = s => ({ id: s.id, name: s.name, tier: s.tier, category: s.category ?? '', description: s.description ?? '' });
@@ -26,7 +27,7 @@ export async function snapshot() {
     if (!rows.length) throw new Error('Race schedule needs at least one slot for day ' + day);
     return [day, rows.map(({ day, id, ...s }, i) => ({ ...s, id: /^\d+$/.test(id) ? Number(id) : i + 1 }))];
   }));
-  return {
+  const files = {
     [shared]: {
       EVENTS_DATA: events.map(e => ({
         id: e.id, slug: e.slug, title: e.title, category: e.category.name, day: 'Day ' + e.festivalDay,
@@ -58,4 +59,5 @@ export async function snapshot() {
       INQUIRY_TYPES: inquiries.map(c => ({ value: c.id, label: c.label, icon: c.icon, color: c.color })),
     },
   };
+  return { files, revision: String(version.revision) };
 }

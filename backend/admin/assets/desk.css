@@ -307,3 +307,13 @@ textarea:focus-visible {
 }
 
 #liveStatus { display: inline; color: var(--accent); }
+.publication {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+.publication span {
+  flex: 1 1 16rem;
+}

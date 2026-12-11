@@ -119,13 +119,16 @@ jobs:
           node scripts/local-gateway.mjs &
           gateway_pid=$!
           trap 'kill "$api_pid" "$gateway_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --unix-socket "$PREVIEW_ROOT/publish.sock" http://localhost/status
           npm run publish:site
           node --test tests/preview/navigation.test.mjs
           node --import tsx --test tests/preview/contact.test.mjs
           TEST_STREAM_RETENTION=1 node --import tsx --test tests/admin/live.test.mjs
+          node --import tsx --test tests/preview/publication.test.mjs
           cp "$PREVIEW_ROOT/releases.json" "$RUNNER_TEMP/good-release.json"
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d yuvaan_import_test -c \
             "UPDATE events SET \"registrationLabel\"='invalid label' WHERE id='ev-1'"
           if npm run publish:site; then exit 1; fi
+          jq -e '.phase == "failed"' "$PREVIEW_ROOT/publication.json"
           cmp "$PREVIEW_ROOT/releases.json" "$RUNNER_TEMP/good-release.json"
           node --test tests/preview/navigation.test.mjs

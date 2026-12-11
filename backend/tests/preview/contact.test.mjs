@@ -7,6 +7,8 @@ import { prisma } from '../../src/lib/prisma.ts';
 
 test('a lost receipt keeps the draft and retry confirms exactly one stored inquiry', async t => {
   const origin = process.env.FRONTEND_URL;
+  const publicRevision = () => prisma.publicContentRevision.findUniqueOrThrow({ where: { singleton: true } });
+  const savedBefore = await publicRevision();
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
   const email = 'contact-test-' + randomUUID() + '@example.test';
   t.after(async () => {
@@ -65,4 +67,5 @@ test('a lost receipt keeps the draft and retry confirms exactly one stored inqui
   const concurrent = await Promise.all([page.request.post(endpoint, { data, headers }), page.request.post(endpoint, { data, headers })]);
   assert.deepEqual(concurrent.map(r => r.status()).sort(), [200, 201]);
   assert.equal(await prisma.contactInquiry.count({ where: { email } }), 2);
+  assert.deepEqual(await publicRevision(), savedBefore);
 });

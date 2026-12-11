@@ -1,3 +1,4 @@
+import { publicationApi } from "./publication.js";
 import { streamDashboardChanges } from "./stream.js";
 import express, { Router, type RequestHandler } from "express";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,7 @@ dashboardPages.get(
 
 export const dashboardApi = Router();
 dashboardApi.use(requireAuth, staff, csrfProtection);
+dashboardApi.use("/publication", publicationApi);
 dashboardApi.get("/stream", streamDashboardChanges);
 dashboardApi.get("/records/:resource/:id", async (req, res) => {
   const row = await findDashboardRecord(req.params.resource, req.params.id);

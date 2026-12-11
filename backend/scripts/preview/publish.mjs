@@ -15,7 +15,9 @@ mkdirSync(root, { recursive: true, mode: 0o700 });
 const dir = mkdtempSync(join(root, 'release-'));
 let activationRequested = false;
 try {
-  const files = await snapshot();
+  const { files, revision } = await snapshot();
+  writeFileSync(join(dir, 'revision.json'), JSON.stringify(revision));
+  process.send?.({ revision });
   const events = files['lib/data/festivalData.ts'].EVENTS_DATA;
   // Copy only the site's build inputs. Keep installed packages within the workspace
   // so Turbopack can resolve them without following symlinks outside its root.
@@ -38,7 +40,7 @@ try {
   writeFileSync(join(dir, 'preview-routes.json'), JSON.stringify(routes));
   activationRequested = true;
   await new Promise((resolve, reject) => {
-    const call = request({ socketPath: socket, path: '/' + basename(dir), method: 'POST' }, async res => {
+    const call = request({ socketPath: socket, path: '/' + basename(dir), method: 'POST', headers: { 'x-preview-job': process.env.PREVIEW_JOB } }, async res => {
       try {
         let body = '';
         for await (const chunk of res) body += chunk;

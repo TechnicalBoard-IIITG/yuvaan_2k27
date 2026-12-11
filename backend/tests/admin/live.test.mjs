@@ -110,6 +110,8 @@ test("two staff tabs see a committed registration, replay a gap and lose access 
   const countBefore = Number(
     await tabs[0].locator("#registrations").textContent(),
   );
+  const publicRevision = () => prisma.publicContentRevision.findUniqueOrThrow({ where: { singleton: true } });
+  const savedBefore = await publicRevision();
   const registration = await context.request.post(
     origin + "/api/v1/events/" + id + "/registrations",
     {
@@ -117,6 +119,7 @@ test("two staff tabs see a committed registration, replay a gap and lose access 
     },
   );
   assert.ok(registration.ok());
+  assert.deepEqual(await publicRevision(), savedBefore);
   const stored = await prisma.eventRegistration.findFirstOrThrow({
     where: { eventId: id, userId: id },
   });

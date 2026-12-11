@@ -640,3 +640,10 @@ model DashboardChange {
 
   @@map("dashboard_changes")
 }
+
+model PublicContentRevision {
+  singleton Boolean @id
+  revision  BigInt
+
+  @@map("public_content_revision")
+}

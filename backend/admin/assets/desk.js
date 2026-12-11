@@ -1,3 +1,4 @@
+import { startPublicationControls } from "./publication.js";
 import { subscribe } from "./live.js";
 import { api } from "./api.js";
 import { catalog, optionsFor } from "./catalog.js";
@@ -408,6 +409,7 @@ try {
   $("identity").textContent = user.name;
   window.addEventListener("hashchange", select);
   select();
+  startPublicationControls();
   subscribe(
     async (reset, changes) => {
       const section = current;
