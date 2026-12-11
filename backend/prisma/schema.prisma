@@ -605,7 +605,14 @@ model InquiryCategory {
   @@map("inquiry_categories")
 }
 
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
 model ContactInquiry {
+  status     InquiryStatus @default(NEW)
   id         String          @id @db.Uuid
   name       String
   email      String

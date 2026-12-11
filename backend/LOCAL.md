@@ -51,3 +51,9 @@ Use a separate PREVIEW_ROOT, FRONTEND_URL and database for rehearsals. Set the s
 The published /contact page posts to /api/v1/contact-inquiries with a session CSRF token and a UUID Idempotency-Key. PostgreSQL stores the sender, email, optional college, inquiry category, message and receipt time. A new submission returns 201 with its ID. Repeating the same payload and key returns the same ID with 200. Reusing that key for different content returns 409. The public form retains its draft when it cannot confirm receipt.
 
 The event registration link opens /contact so staff can respond to an inquiry. Merchandise size selection and Done are local catalog controls for desk pickup. Neither interaction records an event registration or merchandise order.
+
+## Staff dashboard
+
+Open http://localhost:3000/admin and sign in with an admin or superadmin account. The desk shows the open inquiry, published event and registration counts. Select a section, search its records, then open a row for details and available actions. Refresh retrieves current data. Changes to public copy enter the next preview when you run `npm run publish:site`.
+
+Use the inquiry status action to track follow-up, registration attendance to check in participants, and the points ledger to apply signed adjustments with a reason. Standings are calculated from ledger entries. A superadmin can change eligible user roles in Users. The browser test exercises staff sign-in, inquiry triage, game creation, points and access boundaries via the gateway.

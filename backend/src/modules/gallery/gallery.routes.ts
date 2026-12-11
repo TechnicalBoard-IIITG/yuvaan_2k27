@@ -1,3 +1,4 @@
+import { csrfProtection } from "../../middleware/csrf.middleware.js";
 import { Router } from "express";
 
 import {
@@ -15,6 +16,7 @@ import { requireAuth } from "../auth/auth.middleware.js";
 import { requireRole } from "../auth/authorization.middleware.js";
 
 export const galleryRouter = Router();
+galleryRouter.use(csrfProtection);
 
 // Public routes
 galleryRouter.get("/", listPublicGalleryController);

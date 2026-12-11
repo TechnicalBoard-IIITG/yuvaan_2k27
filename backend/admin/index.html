@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Festival desk · Yuvaan</title>
+    <link rel="stylesheet" href="/admin/assets/desk.css" />
+    <script type="module" src="/admin/assets/desk.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/admin" class="brand">YUVAAN <span>Festival desk</span></a>
+      <div class="identity">
+        <span id="identity"></span><button id="logout">Sign out</button>
+      </div>
+    </header>
+    <div class="layout">
+      <nav id="nav" aria-label="Management sections"></nav>
+      <main>
+        <div class="metrics" aria-label="Festival overview">
+          <div>Open inquiries<strong id="openInquiries">—</strong></div>
+          <div>Published events<strong id="publishedEvents">—</strong></div>
+          <div>Registrations<strong id="registrations">—</strong></div>
+        </div>
+        <div class="heading">
+          <h1 id="title">Festival desk</h1>
+          <div id="create"></div>
+        </div>
+        <div class="toolbar">
+          <form id="filter">
+            <label class="visually-hidden" for="search">Search records</label
+            ><input
+              id="search"
+              maxlength="200"
+              placeholder="Search records"
+            /><button>Search</button>
+          </form>
+          <button id="refresh">Refresh</button>
+        </div>
+        <p id="notice" role="status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead id="head"></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="range"></span><button id="prev">Previous</button
+          ><button id="next">Next</button>
+        </div>
+      </main>
+    </div>
+    <dialog id="record">
+      <div class="heading">
+        <h2 id="recordTitle">Record</h2>
+        <button id="close" aria-label="Close record">Close</button>
+      </div>
+      <div id="recordBody"></div>
+      <p id="formNotice" role="status"></p>
+    </dialog>
+  </body>
+</html>

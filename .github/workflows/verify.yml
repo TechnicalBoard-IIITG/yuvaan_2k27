@@ -101,6 +101,7 @@ jobs:
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
             http://localhost:3000/api/v1/health | jq -e '.success and .data.database == "connected"'
           npm test
+          CHROME_PATH="$(command -v google-chrome)" node --import tsx --test tests/admin/dashboard.test.mjs
       - name: Publish an edited event and verify client navigation
         env:
           DATABASE_URL: postgresql://postgres:ci_password@localhost:5432/yuvaan_import_test

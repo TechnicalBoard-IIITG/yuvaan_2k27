@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Staff sign in · Yuvaan</title>
+    <link rel="stylesheet" href="/admin/assets/desk.css" />
+    <script type="module" src="/admin/assets/login.js"></script>
+  </head>
+  <body class="login">
+    <header>
+      <a class="brand" href="/">YUVAAN <span>Festival desk</span></a>
+    </header>
+    <main>
+      <h1>Staff sign in</h1>
+      <form id="login">
+        <label
+          >Email<input
+            id="email"
+            type="email"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Password<input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required /></label
+        ><button class="primary">Sign in</button>
+        <p role="status" id="notice"></p>
+      </form>
+    </main>
+  </body>
+</html>
