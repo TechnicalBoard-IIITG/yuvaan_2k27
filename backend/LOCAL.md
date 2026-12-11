@@ -45,3 +45,9 @@ From backend/, keep the gateway running and use `npm run publish:site` after imp
 The publisher writes a disposable Next.js project under backend/.preview, transforms its data declarations, then builds it and checks each route on a private worker. The gateway switches to the candidate after those checks pass. A failed build leaves the current worker serving. The current and previous release identifiers are in backend/.preview/releases.json. Restarting the gateway loads the current release. Before the first successful publish the gateway uses the original site on port 3001.
 
 Use a separate PREVIEW_ROOT, FRONTEND_URL and database for rehearsals. Set the same PREVIEW_ROOT on that gateway and publisher. Generated projects are local and ignored by Git.
+
+## Public inquiries
+
+The published /contact page posts to /api/v1/contact-inquiries with a session CSRF token and a UUID Idempotency-Key. PostgreSQL stores the sender, email, optional college, inquiry category, message and receipt time. A new submission returns 201 with its ID. Repeating the same payload and key returns the same ID with 200. Reusing that key for different content returns 409. The public form retains its draft when it cannot confirm receipt.
+
+The event registration link opens /contact so staff can respond to an inquiry. Merchandise size selection and Done are local catalog controls for desk pickup. Neither interaction records an event registration or merchandise order.

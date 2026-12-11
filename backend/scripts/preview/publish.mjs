@@ -7,6 +7,7 @@ import { request } from 'node:http';
 import { prisma } from '../../src/lib/prisma.ts';
 import { snapshot } from './snapshot.mjs';
 import { renderFixtures } from './render.mjs';
+import { connectContactForm } from './contact.mjs';
 import { root, socket, publicEnv } from './runtime.mjs';
 
 const frontend = fileURLToPath(new URL('../../../frontend/', import.meta.url));
@@ -24,6 +25,7 @@ try {
   }
   execFileSync('cp', ['-a', '--reflink=auto', join(frontend, 'node_modules'), dir]);
   await renderFixtures(dir, files);
+  await connectContactForm(dir);
   if (!events.length) {
     // With no public slugs, the generated site has no event-detail route.
     rmSync(join(dir, 'app/events/[slug]'), { recursive: true });

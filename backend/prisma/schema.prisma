@@ -595,6 +595,7 @@ model ContactChannel {
 }
 
 model InquiryCategory {
+  inquiries ContactInquiry[]
   id        String @id
   label     String
   icon      String
@@ -602,6 +603,20 @@ model InquiryCategory {
   sortOrder Int
 
   @@map("inquiry_categories")
+}
+
+model ContactInquiry {
+  id         String          @id @db.Uuid
+  name       String
+  email      String
+  college    String?
+  categoryId String
+  category   InquiryCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  message    String
+  createdAt  DateTime        @default(now())
+
+  @@index([createdAt])
+  @@map("contact_inquiries")
 }
 
 // Keep the import key even if an administrator deletes or renames the record.
