@@ -1,3 +1,4 @@
+import { subscribe } from "./live.js";
 import { api } from "./api.js";
 import { catalog, optionsFor } from "./catalog.js";
 
@@ -21,6 +22,8 @@ const relations = {
   userId: "users",
   factionId: "factions",
 };
+let appliedSearch = "";
+let opened = null;
 let current,
   user,
   page = 1,
@@ -68,27 +71,30 @@ function showNav() {
 function isStandings() {
   return current === "individuals" || current === "standings";
 }
-async function load() {
+async function load(background = false) {
   const version = ++generation;
   const spec = catalog[current];
   $("title").textContent = spec.label;
-  $("notice").textContent = "Loading…";
-  $("rows").replaceChildren();
-  $("range").textContent = "";
-  $("prev").disabled = $("next").disabled = true;
-  $("filter").hidden = isStandings();
-  $("create").replaceChildren();
-  for (const a of spec.actions.filter((a) => a.collection)) {
-    const b = button(a.label, () => editor(a, {}));
-    b.className = "primary";
-    $("create").append(b);
+  if (!background) {
+    $("notice").textContent = "Loading…";
+    $("rows").replaceChildren();
+    $("range").textContent = "";
+    $("prev").disabled = $("next").disabled = true;
+    $("filter").hidden = isStandings();
+    $("create").replaceChildren();
+    for (const a of spec.actions.filter((a) => a.collection)) {
+      const b = button(a.label, () => editor(a, {}));
+      b.className = "primary";
+      $("create").append(b);
+    }
+    const header = element("tr");
+    for (const field of spec.columns)
+      header.append(element("th", pretty(field)));
+    header.append(element("th", "Record"));
+    $("head").replaceChildren(header);
   }
-  const header = element("tr");
-  for (const field of spec.columns) header.append(element("th", pretty(field)));
-  header.append(element("th", "Record"));
-  $("head").replaceChildren(header);
   try {
-    const query = new URLSearchParams({ page, q: $("search").value.trim() });
+    const query = new URLSearchParams({ page, q: appliedSearch });
     let rows, limit, count;
     if (isStandings()) {
       const data = await api(
@@ -115,6 +121,7 @@ async function load() {
       page = Math.max(1, Math.ceil(total / limit));
       return load();
     }
+    $("rows").replaceChildren();
     for (const row of rows) {
       const tr = element("tr");
       for (const f of spec.columns) tr.append(element("td", valueText(row[f])));
@@ -136,6 +143,7 @@ async function load() {
     $("next").disabled = page * limit >= total;
   } catch (error) {
     if (generation === version) $("notice").textContent = error.message;
+    if (background) throw error;
   }
 }
 function openDialog(title) {
@@ -145,6 +153,7 @@ function openDialog(title) {
   if (!$("record").open) $("record").showModal();
 }
 function showRecord(row) {
+  opened = { id: row.id, editing: false };
   openDialog(row.title || row.name || row.label || catalog[current].label);
   const list = element("dl");
   for (const [field, value] of Object.entries(row))
@@ -209,6 +218,7 @@ function chooseRelation(input, field, form) {
   };
 }
 function editor(action, row) {
+  opened = { id: row.id, editing: true };
   openDialog(action.label + " · " + catalog[current].label);
   const form = element("form");
   const fields = [];
@@ -344,8 +354,11 @@ function editor(action, row) {
     }
   };
 }
+let overviewGeneration = 0;
 async function overview() {
+  const version = ++overviewGeneration;
   const data = await api("/admin/dashboard/overview");
+  if (version !== overviewGeneration) return;
   for (const field of ["openInquiries", "publishedEvents", "registrations"])
     $(field).textContent = data[field];
 }
@@ -353,6 +366,7 @@ function select() {
   const key = location.hash.slice(1);
   current = Object.hasOwn(catalog, key) ? key : "inquiries";
   page = 1;
+  appliedSearch = "";
   $("search").value = "";
   $("record").close();
   showNav();
@@ -377,6 +391,7 @@ $("refresh").onclick = async () => {
 };
 $("filter").onsubmit = (e) => {
   e.preventDefault();
+  appliedSearch = $("search").value.trim();
   page = 1;
   load();
 };
@@ -393,6 +408,57 @@ try {
   $("identity").textContent = user.name;
   window.addEventListener("hashchange", select);
   select();
+  subscribe(
+    async (reset, changes) => {
+      const section = current;
+      const affected = (resource) =>
+        changes.some((c) => c.resource === resource);
+      const refreshPage =
+        reset ||
+        affected(current) ||
+        (isStandings() &&
+          ["points", current === "individuals" ? "users" : "factions"].some(
+            affected,
+          ));
+      const refreshCounts =
+        reset || ["inquiries", "events", "registrations"].some(affected);
+      const dialog = opened;
+      const refreshDialog =
+        $("record").open &&
+        dialog?.id &&
+        (reset ||
+          (isStandings() && refreshPage) ||
+          changes.some(
+            (c) => c.resource === section && c.recordId === dialog.id,
+          ));
+      if (refreshDialog) {
+        if (dialog.editing)
+          $("formNotice").textContent =
+            "This record may have changed. Your edits are still here.";
+        else {
+          const path = isStandings()
+            ? "/leaderboard/" +
+              (section === "individuals" ? "individual" : "factions")
+            : "/admin/dashboard/records/" + section;
+          const row = await api(
+            path + "/" + encodeURIComponent(dialog.id),
+          ).catch((error) => {
+            if (error.status === 404) return null;
+            throw error;
+          });
+          if (current === section && opened === dialog && $("record").open) {
+            if (row) showRecord(row);
+            else $("record").close();
+          }
+        }
+      }
+      if (refreshPage && current === section) await load(true);
+      if (refreshCounts) await overview();
+    },
+    (text) => {
+      $("liveStatus").textContent = text;
+    },
+  );
   await overview();
 } catch (error) {
   $("notice").textContent = error.message;

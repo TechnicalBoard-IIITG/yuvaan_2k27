@@ -1,3 +1,4 @@
+import { streamDashboardChanges } from "./stream.js";
 import express, { Router, type RequestHandler } from "express";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { requireAuth } from "../auth/auth.middleware.js";
 import { requireRole } from "../auth/authorization.middleware.js";
 import { resolveGameChallenge } from "../games/game-challenges.service.js";
 import { GameServiceError } from "../games/games.service.js";
-import { listRecords } from "./records.js";
+import { listRecords, findDashboardRecord } from "./records.js";
 
 const staff = requireRole("ADMIN", "SUPERADMIN");
 const files = fileURLToPath(new URL("../../../admin/", import.meta.url));
@@ -35,6 +36,11 @@ dashboardPages.get(
 
 export const dashboardApi = Router();
 dashboardApi.use(requireAuth, staff, csrfProtection);
+dashboardApi.get("/stream", streamDashboardChanges);
+dashboardApi.get("/records/:resource/:id", async (req, res) => {
+  const row = await findDashboardRecord(req.params.resource, req.params.id);
+  res.json({ success: true, data: row });
+});
 dashboardApi.get("/records/:resource", async (req, res) => {
   const query = z
     .object({
@@ -65,15 +71,13 @@ function action<S extends z.ZodType>(
   return async (req, res, next) => {
     const input = schema.safeParse(req.body);
     if (!input.success) {
-      res
-        .status(400)
-        .json({
-          error: {
-            message: input.error.issues
-              .map((i) => i.path.join(".") + " " + i.message)
-              .join(", "),
-          },
-        });
+      res.status(400).json({
+        error: {
+          message: input.error.issues
+            .map((i) => i.path.join(".") + " " + i.message)
+            .join(", "),
+        },
+      });
       return;
     }
     try {
@@ -94,14 +98,11 @@ function action<S extends z.ZodType>(
         error instanceof Prisma.PrismaClientKnownRequestError &&
         ["P2002", "P2003", "P2025"].includes(error.code)
       ) {
-        res
-          .status(error.code === "P2025" ? 404 : 409)
-          .json({
-            error: {
-              message:
-                "Record missing, duplicate, or linked to another record.",
-            },
-          });
+        res.status(error.code === "P2025" ? 404 : 409).json({
+          error: {
+            message: "Record missing, duplicate, or linked to another record.",
+          },
+        });
         return;
       }
       next(error);

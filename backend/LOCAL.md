@@ -54,6 +54,12 @@ The event registration link opens /contact so staff can respond to an inquiry. M
 
 ## Staff dashboard
 
-Open http://localhost:3000/admin and sign in with an admin or superadmin account. The desk shows the open inquiry, published event and registration counts. Select a section, search its records, then open a row for details and available actions. Refresh retrieves current data. Changes to public copy enter the next preview when you run `npm run publish:site`.
+Open http://localhost:3000/admin and sign in with an admin or superadmin account. The desk shows the open inquiry, published event and registration counts. Select a section, search its records, then open a row for details and available actions. The Live indicator shows when the desk is receiving changes. Search and pagination stay in place as other staff or participants update records. Changes to public copy enter the next preview when you run `npm run publish:site`.
 
 Use the inquiry status action to track follow-up, registration attendance to check in participants, and the points ledger to apply signed adjustments with a reason. Standings are calculated from ledger entries. A superadmin can change eligible user roles in Users. The browser test exercises staff sign-in, inquiry triage, game creation, points and access boundaries via the gateway.
+
+## Staff live updates
+
+The protected /api/v1/admin/dashboard/stream endpoint uses Server-Sent Events. PostgreSQL triggers write a resource name and record ID in the same transaction as the mutation. The local stream checks for changes and revalidates the Redis session and database role every second. Each tab refreshes the affected view and overview counts through authorized endpoints. An open editor keeps its unsaved input.
+
+Browsers reconnect with Last-Event-ID. The server replays retained changes in batches of 128. An initial connection or a cursor outside the retained 4,096-ID window requests a fresh dashboard snapshot. Session loss or a role change ends the stream and returns the tab to sign-in.

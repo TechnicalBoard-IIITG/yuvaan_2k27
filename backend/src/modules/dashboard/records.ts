@@ -77,17 +77,31 @@ const tables = {
   codes: ["game_access_qrs", "publicId gameId isActive expiresAt"],
 } as const;
 
-export async function listRecords(
-  resource: string,
-  search: string,
-  page: number,
-) {
+function recordSource(resource: string) {
   if (!Object.hasOwn(tables, resource)) return null;
   const [table, fields] = tables[resource as keyof typeof tables];
   const columns = Prisma.raw(
     ["id", ...fields.split(" ")].map((f) => '"' + f + '"').join(", "),
   );
-  const source = Prisma.sql`(SELECT ${columns} FROM ${Prisma.raw(table)}) AS r`;
+  return Prisma.sql`(SELECT ${columns} FROM ${Prisma.raw(table)}) AS r`;
+}
+
+export async function findDashboardRecord(resource: string, id: string) {
+  const source = recordSource(resource);
+  if (!source) return null;
+  const rows = await prisma.$queryRaw<Record<string, unknown>[]>(
+    Prisma.sql`SELECT * FROM ${source} WHERE id::text = ${id}`,
+  );
+  return rows[0] ?? null;
+}
+
+export async function listRecords(
+  resource: string,
+  search: string,
+  page: number,
+) {
+  const source = recordSource(resource);
+  if (!source) return null;
   const condition = search
     ? Prisma.sql`WHERE strpos(lower(to_jsonb(r)::text), lower(${search})) > 0`
     : Prisma.empty;

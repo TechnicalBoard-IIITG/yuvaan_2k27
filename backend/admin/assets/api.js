@@ -15,11 +15,13 @@ export async function api(path, method = "GET", body) {
   if (!res.ok) {
     if (res.status === 401 && location.pathname !== "/admin/login")
       location.assign("/admin/login");
-    throw new Error(
+    const error = new Error(
       result.error?.message ||
         result.message ||
         "Request failed (" + res.status + ")",
     );
+    error.status = res.status;
+    throw error;
   }
   return result.data;
 }

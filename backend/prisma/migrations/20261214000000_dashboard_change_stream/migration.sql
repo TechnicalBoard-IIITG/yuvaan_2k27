@@ -1,0 +1,67 @@
+BEGIN;
+
+CREATE TABLE dashboard_changes (
+    id BIGSERIAL PRIMARY KEY,
+    resource TEXT NOT NULL,
+    "recordId" TEXT NOT NULL
+);
+
+CREATE FUNCTION record_dashboard_change() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    change_id BIGINT;
+BEGIN
+    -- Allocate IDs at the end of the transaction and hold the lock through commit.
+    -- A reader that advances past one transaction cannot miss a later commit with a lower ID.
+    PERFORM pg_advisory_xact_lock(7264821173401);
+    INSERT INTO dashboard_changes (resource, "recordId")
+    VALUES (TG_ARGV[0], CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END)
+    RETURNING id INTO change_id;
+    DELETE FROM dashboard_changes WHERE id <= change_id - 4096;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON events
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('events');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON event_categories
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('categories');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON event_schedules
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('schedules');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON programme_slots
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('programme');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON event_registrations
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('registrations');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON factions
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('factions');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON sponsors
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('sponsors');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON teams
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('teams');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON team_members
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('members');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON gallery_images
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('gallery');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON merchandise
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('merchandise');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON announcements
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('announcements');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON contact_inquiries
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('inquiries');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON contact_channels
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('channels');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON inquiry_categories
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('topics');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON users
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('users');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON games
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('games');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON game_challenges
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('challenges');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON game_sessions
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('sessions');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON point_transactions
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('points');
+CREATE CONSTRAINT TRIGGER dashboard_change AFTER INSERT OR UPDATE OR DELETE ON game_access_qrs
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION record_dashboard_change('codes');
+
+COMMIT;

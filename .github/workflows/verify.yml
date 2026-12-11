@@ -122,6 +122,7 @@ jobs:
           npm run publish:site
           node --test tests/preview/navigation.test.mjs
           node --import tsx --test tests/preview/contact.test.mjs
+          TEST_STREAM_RETENTION=1 node --import tsx --test tests/admin/live.test.mjs
           cp "$PREVIEW_ROOT/releases.json" "$RUNNER_TEMP/good-release.json"
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d yuvaan_import_test -c \
             "UPDATE events SET \"registrationLabel\"='invalid label' WHERE id='ev-1'"

@@ -632,3 +632,11 @@ model FixtureImport {
 
   @@map("fixture_imports")
 }
+
+model DashboardChange {
+  id       BigInt @id @default(autoincrement())
+  resource String
+  recordId String
+
+  @@map("dashboard_changes")
+}

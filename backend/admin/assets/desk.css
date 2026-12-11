@@ -305,3 +305,5 @@ textarea:focus-visible {
 .field input[type="checkbox"] {
   justify-self: start;
 }
+
+#liveStatus { display: inline; color: var(--accent); }
