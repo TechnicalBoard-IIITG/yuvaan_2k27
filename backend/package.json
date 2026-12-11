@@ -12,7 +12,8 @@
     "bootstrap:superadmin": "tsx src/scripts/bootstrap-superadmin.ts",
     "gateway": "node scripts/local-gateway.mjs",
     "site": "npm --prefix ../frontend run start -- --hostname 127.0.0.1 --port 3001",
-    "import:festival": "tsx scripts/import-festival.mjs"
+    "import:festival": "tsx scripts/import-festival.mjs",
+    "publish:site": "sh scripts/preview/publish.sh"
   },
   "keywords": [],
   "author": "",
@@ -44,6 +45,7 @@
     "@types/express-session": "^1.19.0",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
+    "playwright-core": "^1.66.0",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"

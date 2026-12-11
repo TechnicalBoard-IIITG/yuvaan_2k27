@@ -101,3 +101,25 @@ jobs:
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
             http://localhost:3000/api/v1/health | jq -e '.success and .data.database == "connected"'
           npm test
+      - name: Publish an edited event and verify client navigation
+        env:
+          DATABASE_URL: postgresql://postgres:ci_password@localhost:5432/yuvaan_import_test
+          PGPASSWORD: ci_password
+          FRONTEND_URL: http://localhost:3030
+        run: |
+          export PREVIEW_ROOT="$(mktemp -d)"
+          export CHROME_PATH="$(command -v google-chrome)"
+          npm ci --prefix ../frontend
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d yuvaan_import_test -c \
+            "UPDATE events SET title='Preview Soundcheck', slug='preview-soundcheck', status='PUBLISHED' WHERE id='ev-1'"
+          node scripts/local-gateway.mjs &
+          gateway_pid=$!
+          trap 'kill "$gateway_pid" 2>/dev/null || true' EXIT
+          npm run publish:site
+          node --test tests/preview/navigation.test.mjs
+          cp "$PREVIEW_ROOT/releases.json" "$RUNNER_TEMP/good-release.json"
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d yuvaan_import_test -c \
+            "UPDATE events SET \"registrationLabel\"='invalid label' WHERE id='ev-1'"
+          if npm run publish:site; then exit 1; fi
+          cmp "$PREVIEW_ROOT/releases.json" "$RUNNER_TEMP/good-release.json"
+          node --test tests/preview/navigation.test.mjs

@@ -1,14 +1,17 @@
 import 'dotenv/config';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { attachPublisher } from './preview/runtime.mjs';
 import httpProxy from 'http-proxy';
 
 export function createGateway({ apiPort, sitePort }) {
+  const publicPort = typeof sitePort === 'function' ? sitePort : () => sitePort;
   const proxy = httpProxy.createProxyServer({ prependPath: false });
   function upstream(request) {
     const path = request.url.split('?')[0];
     const api = /^\/(?:api\/v1|admin)(?:\/|$)/.test(path);
-    return { target: 'http://127.0.0.1:' + (api ? apiPort : sitePort) };
+    const port = api ? apiPort : publicPort(request.url);
+    return { target: 'http://127.0.0.1:' + port };
   }
 
   const server = createServer((request, response) => {
@@ -32,8 +35,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (origin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(origin.hostname)) {
     throw new Error('FRONTEND_URL must be a local HTTP origin for the local gateway.');
   }
-  const server = createGateway({ apiPort: process.env.PORT || 8080, sitePort: 3001 });
-  server.listen(Number(origin.port || 80), '127.0.0.1', () => {
+  let publicPort = () => 3001;
+  const server = createGateway({ apiPort: process.env.PORT || 8080, sitePort: url => publicPort(url) });
+  server.listen(Number(origin.port || 80), '127.0.0.1', async () => {
+    publicPort = await attachPublisher(server, 3001);
     console.log('Local festival gateway listening at ' + origin.origin);
   });
 }

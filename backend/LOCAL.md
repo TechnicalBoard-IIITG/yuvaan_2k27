@@ -37,3 +37,11 @@ FESTIVAL_DAY_ONE=2027-02-01 npm run import:festival
 Imported events start as drafts. Review their calendar dates before publishing. Day, time and registration labels retain their original wording. ProgrammeSlot keeps the home and race schedules in distinct ordered views, including slots with no matching competition. Sponsor placeholders are inactive and tagged by view. Gallery items can represent a caption awaiting its photograph.
 
 The importer reads the frontend source literals and commits all tables together. Each fixture has a persistent import key. Re-running imports newly added identities while preserving existing edits and deletions, including renamed event slugs. A conflicting existing primary key or unique slug on the first import aborts the transaction. Changing the reference date on a rerun leaves existing event dates intact.
+
+## Publish a database-backed preview
+
+From backend/, keep the gateway running and use `npm run publish:site` after importing content. The publisher requires Linux, the frontend lockfile dependencies installed under frontend/node_modules, and a populated race schedule for all three days. It reads one PostgreSQL repeatable-read snapshot. Only published events with active categories get public detail URLs. A newly imported database shows zero events until one is published.
+
+The publisher writes a disposable Next.js project under backend/.preview, transforms its data declarations, then builds it and checks each route on a private worker. The gateway switches to the candidate after those checks pass. A failed build leaves the current worker serving. The current and previous release identifiers are in backend/.preview/releases.json. Restarting the gateway loads the current release. Before the first successful publish the gateway uses the original site on port 3001.
+
+Use a separate PREVIEW_ROOT, FRONTEND_URL and database for rehearsals. Set the same PREVIEW_ROOT on that gateway and publisher. Generated projects are local and ignored by Git.

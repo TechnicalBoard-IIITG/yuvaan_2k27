@@ -4,7 +4,7 @@ import ts from 'typescript';
 const frontend = new URL('../../frontend/', import.meta.url);
 
 // Read literal data only. Page modules import React, CSS and browser-only components.
-function literal(node) {
+export function literal(node) {
   if (ts.isNewExpression(node) && node.expression.getText() === 'Set' &&
       node.arguments?.length === 1 && ts.isArrayLiteralExpression(node.arguments[0])) {
     return new Set(literal(node.arguments[0]));
