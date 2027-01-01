@@ -11,4 +11,10 @@ export const PAGE_MANIFEST = {
   page4: { url: '/intro/pages/page4.webp', title: 'YOUR TURN', subtitle: 'STEP IN' },
 };
 
-export const ROOM_IMAGES = ['/intro/room/poster-pop-naruto.jpg', '/intro/room/poster-left-bat-signal.jpg'];
+export const ROOM_IMAGES = [
+  '/intro/room/poster-pop-naruto.jpg',
+  '/intro/room/poster-left-bat-signal.jpg',
+  '/intro/room/poster-got.jpg',
+  '/intro/room/poster-transformers.jpg',
+  '/intro/room/poster-pokemon.jpg',
+];

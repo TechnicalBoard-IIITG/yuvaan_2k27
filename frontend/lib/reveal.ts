@@ -1,5 +1,6 @@
-export const REVEAL_AT = Date.parse("2027-01-14T00:00:00+05:30");
-export const CLOCK = "/doomsday";
+export const REVEAL_AT = Date.parse("2027-01-14T18:30:00+05:30");
+export const CLOCK = "/clock";
+export const LEGACY_CLOCK = "/doomsday";
 export const TRAP = "/doom";
 
 type Env = Record<string, string | undefined>;
@@ -16,6 +17,6 @@ export function isOpen({ now, host, env }: { now: number; host: string | null; e
 
 export function lockedRoute(path: string): "show" | "clock" | "refuse" | "trap" {
   if ([CLOCK, TRAP, "/intro", "/robots.txt", "/sitemap.xml"].includes(path) || under(path, "/admin")) return "show";
-  if (path === "/") return "clock";
+  if (path === "/" || path === LEGACY_CLOCK) return "clock";
   return under(path, "/api") ? "refuse" : "trap";
 }

@@ -526,24 +526,24 @@ export class ComicBookExperience {
     ], false, 'centripetal', 0.5);
 
     this._portPosCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-3.2, 13.5, 21.0),
-      new THREE.Vector3(-2.7, 12.0, 18.8),
-      new THREE.Vector3(-1.2, 7.6, 13.6),
-      new THREE.Vector3(-0.4, 5.2, 12.1),
+      new THREE.Vector3(-0.2, 13.0, 24.6),
+      new THREE.Vector3(-0.3, 11.4, 21.8),
+      new THREE.Vector3(-0.3, 7.6, 15.8),
+      new THREE.Vector3(-0.2, 5.1, 12.6),
       new THREE.Vector3(0, readingTargetY + handoffDistPort * Math.sin(handoffElev), handoffDistPort * Math.cos(handoffElev)),
     ], false, 'centripetal', 0.5);
 
     this._portTgtCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.2, 0.8, -1.8),
-      new THREE.Vector3(0.15, 0.8, -1.4),
-      new THREE.Vector3(0.0, 0.9, -0.4),
-      new THREE.Vector3(0.0, 2.45, 0.0),
+      new THREE.Vector3(0.0, -3.8, -2.2),
+      new THREE.Vector3(0.0, -1.8, -1.8),
+      new THREE.Vector3(0.0, 0.5, -0.5),
+      new THREE.Vector3(0.0, 2.35, 0.0),
       new THREE.Vector3(0.0, readingTargetY, 0.0),
     ], false, 'centripetal', 0.5);
 
     this._fovKeys = [0, 0.28, 0.67, 0.86, 1.0];
     this._deskFovs = [42, 41, 38, 36, CONFIG.camera.fov];
-    this._portFovs = [54, 51, 44, 39, CONFIG.camera.fov];
+    this._portFovs = [62, 56, 46, 39, CONFIG.camera.fov];
   }
 
   _buildBook() {

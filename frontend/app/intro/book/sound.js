@@ -1,6 +1,6 @@
 const LEVEL = 0.55;
 
-export function createSound() {
+export function createSound({ onStateChange } = {}) {
   let ctx = null;
   let master = null;
   let room = null;
@@ -8,10 +8,28 @@ export function createSound() {
   let enabled = false;
   let closed = false;
 
+  function emitState() {
+    if (closed || !onStateChange || document.hidden) return;
+    if (!enabled) return onStateChange('off');
+    if (!ctx) return onStateChange('error');
+    if (ctx.state === 'running') return onStateChange('on');
+    if (ctx.state === 'suspended') return onStateChange('blocked');
+    onStateChange('error');
+  }
+
+  function onCtxState() {
+    emitState();
+  }
+
   function build() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return false;
-    ctx = new Audio();
+    try {
+      ctx = new Audio();
+    } catch {
+      return false;
+    }
+    ctx.addEventListener('statechange', onCtxState);
     master = ctx.createGain();
     master.gain.value = 0;
     const limiter = ctx.createDynamicsCompressor();
@@ -129,7 +147,7 @@ export function createSound() {
   const onVisibility = () => {
     if (!ctx || closed) return;
     if (document.hidden) ctx.suspend();
-    else if (enabled) ctx.resume();
+    else if (enabled) void ctx.resume().then(emitState, emitState);
   };
   document.addEventListener('visibilitychange', onVisibility);
 
@@ -137,10 +155,26 @@ export function createSound() {
     setEnabled(next) {
       if (closed) return;
       enabled = next;
-      if (next && !ctx && !build()) return;
-      if (!ctx) return;
-      if (next) ctx.resume();
+      if (next && !ctx && !build()) {
+        emitState();
+        return;
+      }
+      if (!ctx) {
+        emitState();
+        return;
+      }
       master.gain.setTargetAtTime(next ? LEVEL : 0, ctx.currentTime, 0.12);
+      if (next) {
+        if (ctx.state === 'running') {
+          emitState();
+        } else {
+          // Report blocked honestly until the browser actually allows playback.
+          emitState();
+          void ctx.resume().then(emitState, emitState);
+        }
+      } else {
+        emitState();
+      }
     },
     play(name) {
       if (closed || !enabled || !ctx || ctx.state !== 'running') return;
@@ -154,8 +188,14 @@ export function createSound() {
       closed = true;
       document.removeEventListener('visibilitychange', onVisibility);
       if (!ctx) return;
-      room.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
-      setTimeout(() => ctx.close(), 1600);
+      ctx.removeEventListener('statechange', onCtxState);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      room.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      const activeCtx = ctx;
+      ctx = null;
+      setTimeout(() => {
+        if (activeCtx.state !== 'closed') void activeCtx.close().catch(() => {});
+      }, 180);
     },
   };
 }

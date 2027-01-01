@@ -8,24 +8,31 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { REVEAL_AT } from "@/lib/reveal";
 
 const NUMERALS = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
-const WIDTH: Record<string, number> = { I: .17, V: .42, X: .44 };
+const NUMERAL_RADIUS = 3.85;
+const NUMERAL_HEIGHT = 0.44;
+const HALF_HEIGHT = NUMERAL_HEIGHT / 2;
+const LETTER_GAP = 0.055;
+const WIDTH: Record<string, number> = { I: 0.13, V: 0.36, X: 0.32 };
 
 function bar(x: number, lean: number, thick: number) {
-  return new THREE.BoxGeometry(thick, .62 / Math.cos(lean), .14).rotateZ(lean).translate(x, 0, 0);
+  return new THREE.BoxGeometry(thick, NUMERAL_HEIGHT / Math.cos(lean), 0.12).rotateZ(lean).translate(x, 0, 0);
 }
 
+// Every numeral is built upright around (0, 0, 0) and placed upright around the dial
+// with zero rotation so XII–XI follow conventional analogue-clock orientation.
 function numeral(text: string) {
-  const total = text.split("").reduce((sum, letter) => sum + WIDTH[letter] + .06, -.06);
+  const letters = text.split("");
+  const total = letters.reduce((sum, letter) => sum + WIDTH[letter], 0) + (letters.length - 1) * LETTER_GAP;
   let at = -total / 2;
-  const pieces = text.split("").flatMap((letter) => {
+  const pieces = letters.flatMap((letter) => {
     const x = at + WIDTH[letter] / 2;
-    at += WIDTH[letter] + .06;
-    if (letter === "I") return [bar(x, 0, .1)];
-    if (letter === "V") return [bar(x - .1, .3, .105), bar(x + .1, -.3, .055)];
-    return [bar(x, .5, .105), bar(x, -.5, .055)];
+    at += WIDTH[letter] + LETTER_GAP;
+    if (letter === "I") return [bar(x, 0, 0.075)];
+    if (letter === "V") return [bar(x - 0.065, 0.28, 0.076), bar(x + 0.065, -0.28, 0.046)];
+    return [bar(x, 0.42, 0.076), bar(x, -0.42, 0.046)];
   });
-  const serif = (y: number) => new THREE.BoxGeometry(total + .06, .045, .14).translate(0, y, 0);
-  return mergeGeometries([...pieces, serif(.31), serif(-.31)])!;
+  const serif = (y: number) => new THREE.BoxGeometry(total + 0.03, 0.036, 0.12).translate(0, y, 0);
+  return mergeGeometries([...pieces, serif(HALF_HEIGHT), serif(-HALF_HEIGHT)])!;
 }
 
 function band(inner: number, outer: number, height: number) {
@@ -85,8 +92,8 @@ function Dial({ still, onReady }: { still: boolean; onReady: () => void }) {
   const invalidate = useThree((state) => state.invalidate);
 
   const parts = useMemo(() => ({
-    rings: [band(4.62, 4.9, .34), band(3.42, 3.54, .22)],
-    plate: new THREE.RingGeometry(3.5, 4.66, 128),
+    rings: [band(4.62, 4.9, .34), band(3.14, 3.26, .22)],
+    plate: new THREE.RingGeometry(3.22, 4.66, 128),
     numerals: NUMERALS.map(numeral),
     gears: GEARS.map(({ radius, teeth, spokes }) => gear(radius, teeth, spokes)),
     hand: pointer(),
@@ -141,8 +148,11 @@ function Dial({ still, onReady }: { still: boolean; onReady: () => void }) {
     if (!still) wheels.current?.children.forEach((wheel, i) => { wheel.rotation.z = clock.elapsedTime * .16 * GEARS[i].turn; });
     if (tilt.current) {
       const time = still ? 0 : clock.elapsedTime;
-      tilt.current.rotation.x = THREE.MathUtils.damp(tilt.current.rotation.x, -.3 + (still ? 0 : aim.current.y * .3) + Math.sin(time * .33) * .06, still ? 1e3 : 2.6, delta);
-      tilt.current.rotation.y = THREE.MathUtils.damp(tilt.current.rotation.y, (still ? 0 : aim.current.x * .5) + Math.sin(time * .26) * .16, still ? 1e3 : 2.6, delta);
+      const baseTiltX = size.height <= 480 ? -.06 : size.width <= 560 ? -.06 : -.12;
+      const aimX = size.width <= 560 ? .04 : .1;
+      const aimY = size.width <= 560 ? .03 : .06;
+      tilt.current.rotation.x = THREE.MathUtils.damp(tilt.current.rotation.x, baseTiltX + (still ? 0 : aim.current.y * aimY) + Math.sin(time * .33) * .02, still ? 1e3 : 2.6, delta);
+      tilt.current.rotation.y = THREE.MathUtils.damp(tilt.current.rotation.y, (still ? 0 : aim.current.x * aimX) + Math.sin(time * .26) * .06, still ? 1e3 : 2.6, delta);
     }
     if (!ready.current) {
       ready.current = true;
@@ -150,17 +160,30 @@ function Dial({ still, onReady }: { still: boolean; onReady: () => void }) {
     }
   });
 
-  const width = size.width <= 560 ? size.width * 1.58 : Math.max(Math.min(size.width, size.height) * 1.18, Math.min(size.width * .84, 1340));
+  const width = size.height <= 480
+    ? Math.min(size.width * .44, size.height * .82)
+    : size.width <= 560
+      ? Math.min(size.width * .955, size.height * .84)
+      : Math.min(size.width * .94, size.height * .865);
+  const yOffset = size.height <= 480 ? .24 : size.width <= 560 ? 0 : .28;
 
   return (
-    <group scale={(viewport.width * (width / size.width)) / 9.8}>
-      <group ref={tilt} rotation={[-.3, 0, 0]}>
+    <group position={[0, yOffset, 0]} scale={(viewport.width * (width / size.width)) / 9.8}>
+      <group ref={tilt} rotation={[size.height <= 480 ? -.06 : size.width <= 560 ? -.06 : -.12, 0, 0]}>
         <mesh geometry={parts.plate} material={parts.base} position={[0, 0, .04]} />
         {parts.rings.map((ring) => <mesh key={ring.uuid} geometry={ring} material={parts.metal} />)}
         <instancedMesh ref={ticks} args={[undefined, undefined, 60]} material={parts.metal}><boxGeometry args={[.035, .2, .16]} /></instancedMesh>
-        {parts.numerals.map((geometry, i) => (
-          <group key={NUMERALS[i]} rotation={[0, 0, (-i * Math.PI) / 6]}><mesh geometry={geometry} material={parts.lit} position={[0, 4, .1]} /></group>
-        ))}
+        {parts.numerals.map((geometry, i) => {
+          const angle = (i * Math.PI) / 6;
+          return (
+            <mesh
+              key={NUMERALS[i]}
+              geometry={geometry}
+              material={parts.lit}
+              position={[Math.sin(angle) * NUMERAL_RADIUS, Math.cos(angle) * NUMERAL_RADIUS, .1]}
+            />
+          );
+        })}
         <group ref={wheels}>
           {parts.gears.map((geometry, i) => <mesh key={geometry.uuid} geometry={geometry} material={parts.works} position={[...GEARS[i].at]} />)}
         </group>
@@ -173,7 +196,7 @@ function Dial({ still, onReady }: { still: boolean; onReady: () => void }) {
 
 export default function Dial3D({ still, onReady, onLost }: { still: boolean; onReady: () => void; onLost: () => void }) {
   return (
-    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 14], fov: 38 }} gl={{ alpha: true, antialias: true }} frameloop={still ? "demand" : "always"} aria-hidden="true"
+    <Canvas resize={{ offsetSize: true }} dpr={[1, 1.5]} camera={{ position: [0, 0, 14], fov: 38 }} gl={{ alpha: true, antialias: true }} frameloop={still ? "demand" : "always"} aria-hidden="true"
       onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (event) => { event.preventDefault(); onLost(); }, { once: true })}>
       <Environment frames={1} resolution={128} environmentIntensity={.8}>
         <Lightformer form="rect" intensity={4} color="#eafff0" position={[-5, 5, 4]} scale={[4, 3, 1]} target={[0, 0, 0]} />

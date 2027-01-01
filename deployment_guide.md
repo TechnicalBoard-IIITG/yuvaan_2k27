@@ -27,10 +27,10 @@ After the first deploy, open `/admin` and create the owner account straight away
 
 ## Reveal on 14 January 2027
 
-Until midnight IST on 14 January 2027 the public site only shows the intro and the countdown. Any other link opens Doom's page. `REVEAL_AT` in `frontend/lib/reveal.ts` sets the time, and the site opens by itself.
+Until 6:30 PM IST on 14 January 2027 the public site only shows the intro and the countdown. Any other link opens Doom's page. `REVEAL_AT` in `frontend/lib/reveal.ts` sets the time, and the site opens by itself.
 
 - Staff see the whole site after signing in at `/admin`. The owner can add people from the panel.
-- `npm run dev` and a local production build stay open. Visit `/doomsday` and `/doom` to preview the two pages.
+- `npm run dev` and a local production build stay open. Visit `/clock` (legacy `/doomsday` redirects here) and `/doom` to preview the two pages.
 - To rehearse the lock locally, run `REHEARSE_LOCK=1 npm run start`.
 
 ## Accounts backend on Render

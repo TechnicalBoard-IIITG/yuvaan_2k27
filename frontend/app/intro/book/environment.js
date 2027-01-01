@@ -127,8 +127,62 @@ function makeDeskTexture() {
   return tex;
 }
 
+function makeFloorTexture() {
+  const S = 512;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#181336';
+  ctx.fillRect(0, 0, S, S);
+
+  const rows = 8;
+  const plankH = S / rows;
+  const tones = ['#1b153c', '#181336', '#201944', '#161131', '#1e1840', '#191439'];
+  let seed = 4219;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * plankH;
+    const offset = ((r % 3) * 170 + Math.floor(rand() * 36)) % S;
+    for (let x = -S; x < S * 2; x += 256) {
+      const px = x + offset;
+      ctx.fillStyle = tones[(r * 5 + Math.floor((x + S) / 256) + Math.floor(rand() * tones.length)) % tones.length];
+      ctx.fillRect(px, y, 256, plankH);
+
+      // Faint upper bevel so plank edges catch dim room light softly
+      ctx.fillStyle = 'rgba(118, 102, 198, 0.09)';
+      ctx.fillRect(px, y + 1, 256, 2);
+
+      // Understated wood grain streaks
+      for (let g = 0; g < 6; g++) {
+        const gy = y + 6 + rand() * (plankH - 12);
+        const gx = px + rand() * 80;
+        const gw = 90 + rand() * 140;
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(92, 78, 168, 0.06)' : 'rgba(8, 6, 20, 0.14)';
+        ctx.fillRect(gx, gy, gw, 1.5);
+      }
+
+      // Staggered butt joint
+      ctx.fillStyle = 'rgba(6, 4, 16, 0.58)';
+      ctx.fillRect(px, y, 2, plankH);
+    }
+
+    // Horizontal plank separation groove
+    ctx.fillStyle = 'rgba(6, 4, 16, 0.62)';
+    ctx.fillRect(0, y, S, 2.5);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
 export function createEnvironment({ scene, camera, renderer, config, isMobile }) {
   const theme = config.theme || {};
+  // Decide compact portrait placement once at init, before static geometry merging.
+  const portraitLayout = (camera.aspect || 1) < 0.85;
   const disposables = [];
   const outlineMeshes = [];
   const staticMeshes = [];
@@ -666,12 +720,13 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   const wallSideTex = trackTex(makeWallTexture('#2a235e', '#4a3e94', 0.17));
   wallSideTex.repeat.set(4, 2);
   const deskWoodTex = trackTex(makeDeskTexture());
+  const floorWoodTex = trackTex(makeFloorTexture());
 
   const matBackWall    = mToon('#ffffff', { map: wallBackTex });
   const matSideWallL   = mToon('#d8d4f0', { map: wallSideTex });
   const matSideWallR   = mToon('#e8e4ff', { map: wallSideTex });
   const matCeiling     = mToon('#171336');
-  const matFloor       = mToon('#1a153a');
+  const matFloor       = mToon('#ffffff', { map: floorWoodTex });
   const matTrimDark    = mToon('#130f2e');
   const matSoffit      = mToon('#362c75');
   const matDeskTop     = mToon('#ffffff', { map: deskWoodTex });
@@ -972,8 +1027,9 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   });
 
   const cupGroup = new THREE.Group();
-  cupGroup.position.set(-8.35, 0, 0.55);
-  addContactShadow(deskProps, -8.35, 0.002, 0.55, 1.45, 1.45);
+  const [cupX, cupZ] = portraitLayout ? [-4.95, -4.05] : [-8.35, 0.55];
+  cupGroup.position.set(cupX, 0, cupZ);
+  addContactShadow(deskProps, cupX, 0.002, cupZ, 1.45, 1.45);
   addMesh(cupGroup, trackGeo(new THREE.LatheGeometry([
     new THREE.Vector2(0, 0), new THREE.Vector2(0.38, 0), new THREE.Vector2(0.45, 0.90),
     new THREE.Vector2(0.46, 0.96), new THREE.Vector2(0.41, 0.98), new THREE.Vector2(0.37, 0.94),
@@ -1312,9 +1368,10 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   }
 
   const monitorGroup = new THREE.Group();
-  monitorGroup.position.set(5.95, 0, -4.45);
-  monitorGroup.rotation.y = -0.44;
-  addContactShadow(deskProps, 5.95, 0.002, -4.45, 3.2, 2.2, -0.44);
+  const [monX, monZ, monRotY] = portraitLayout ? [4.90, -4.70, -0.30] : [5.95, -4.45, -0.44];
+  monitorGroup.position.set(monX, 0, monZ);
+  monitorGroup.rotation.y = monRotY;
+  addContactShadow(deskProps, monX, 0.002, monZ, 3.2, 2.2, monRotY);
   addRBox(monitorGroup, 1.92, 0.13, 1.24, 0.05, matChassisDark, [0, 0.065, 0.04]);
   addRBox(monitorGroup, 1.20, 0.06, 0.72, 0.025, matMetal, [0, 0.145, -0.10]);
   addRBox(monitorGroup, 0.38, 1.38, 0.24, 0.05, matChassisRear, [0, 0.84, -0.34], [0.18, 0, 0]);
@@ -1464,8 +1521,13 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
     addRBox(sp, 0.46, 0.07, 0.06, 0.02, matTrimDark, [0, 0.23, 0.50]);
     deskProps.add(sp);
   }
-  addSpeaker([3.35, 0, -5.55], -0.20);
-  addSpeaker([8.65, 0, -3.55], -0.68);
+  if (portraitLayout) {
+    addSpeaker([2.25, 0, -5.30], -0.18);
+    addSpeaker([7.35, 0, -4.25], -0.42);
+  } else {
+    addSpeaker([3.35, 0, -5.55], -0.20);
+    addSpeaker([8.65, 0, -3.55], -0.68);
+  }
 
   const rightCornerFill = new THREE.PointLight(0x8284ff, 14, 11.0, 2);
   rightCornerFill.position.set(9.8, 0.0, -0.2);
@@ -1474,9 +1536,10 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   disposables.push(rightCornerFill);
 
   const kbGroup = new THREE.Group();
-  kbGroup.position.set(5.85, 0, -2.05);
-  kbGroup.rotation.y = -0.28;
-  addContactShadow(deskProps, 5.85, 0.002, -2.05, 2.95, 1.48, -0.28);
+  const [kbX, kbZ] = portraitLayout ? [5.20, -2.15] : [5.85, -2.05];
+  kbGroup.position.set(kbX, 0, kbZ);
+  kbGroup.rotation.y = portraitLayout ? -0.22 : -0.28;
+  addContactShadow(deskProps, kbX, 0.002, kbZ, 2.95, 1.48, portraitLayout ? -0.22 : -0.28);
   const kbShape = new THREE.Shape();
   kbShape.moveTo(-0.46, 0.0); kbShape.lineTo(0.46, 0.0); kbShape.lineTo(0.46, 0.17); kbShape.lineTo(-0.46, 0.09); kbShape.closePath();
   const kbGeo = trackGeo(new THREE.ExtrudeGeometry(kbShape, { depth: 2.34, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2 }));
@@ -1517,7 +1580,8 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   deskProps.add(kbGroup);
 
   const mouseGroup = new THREE.Group();
-  mouseGroup.position.set(7.90, 0, -1.55); mouseGroup.rotation.y = -0.28;
+  mouseGroup.position.set(portraitLayout ? 6.95 : 7.90, 0, portraitLayout ? -1.70 : -1.55); mouseGroup.rotation.y = portraitLayout ? -0.22 : -0.28;
+  if (portraitLayout) mouseGroup.scale.set(0.86, 1, 0.86);
   addRBox(mouseGroup, 1.44, 0.032, 1.24, 0.015, matPadDark, [0, 0.016, 0]);
   addContactShadow(mouseGroup, 0.08, 0.034, 0.04, 0.68, 0.96);
   const mouseShell = addMesh(mouseGroup, trackGeo(new THREE.SphereGeometry(0.26, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54)), matPropSlate, [0.08, 0.04, 0.04], [0, 0, 0], false, { dynamic: true });
@@ -1586,8 +1650,10 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   addRBox(chairGroup, 2.20, 0.14, 0.36, 0.06, matPropAmber, [0, 4.18, -1.16], [-0.14, 0, 0]);
   roomGroup.add(chairGroup);
 
-  const bagGroup = new THREE.Group(); bagGroup.position.set(8.8, floorY, 2.2); bagGroup.rotation.set(-0.04, -0.52, -0.02);
-  addContactShadow(roomGroup, 8.8, floorY + 0.026, 2.2, 2.7, 2.0);
+  const bagGroup = new THREE.Group();
+  const [bagX, bagZ] = portraitLayout ? [5.35, 2.85] : [8.8, 2.2];
+  bagGroup.position.set(bagX, floorY, bagZ); bagGroup.rotation.set(-0.04, -0.52, -0.02);
+  addContactShadow(roomGroup, bagX, floorY + 0.026, bagZ, 2.7, 2.0);
   addRBox(bagGroup, 1.56, 2.16, 0.90, 0.22, matPropTeal, [0, 1.12, 0]);
   addRBox(bagGroup, 1.24, 0.98, 0.38, 0.14, matPropAmber, [0, 0.68, 0.48]);
   addRBox(bagGroup, 0.92, 0.10, 0.12, 0.04, matPropCyan, [0, 1.14, 0.66]);
@@ -2354,21 +2420,124 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   addBox(shelf1, 0.42, 0.04, 0.68, matTrimDark, [-1.08, 0.16, 0.0]);
   addBox(shelf1, 0.056, 1.18, 0.68, matMetal,   [-0.91, 0.73, 0.0]);
   addBox(shelf1, 0.08, 0.03, 0.70, matTrimDark, [-0.91, 1.32, 0.0]);
-  addLayeredFrame(shelf1, [0.35, 0.665, -0.32], [0, 0.12, -0.04], 0.90, 0.90, {
-    name: 'frame-shelf-emblem',
-    matBorder: 0.08,
-    frameW: 0.075,
-    depth: 0.12,
-    texWidth: 256,
-    drawFn: drawShelfEmblem,
-  });
-  addMesh(shelf1, trackGeo(new THREE.LatheGeometry([
-    new THREE.Vector2(0, 0), new THREE.Vector2(0.30, 0), new THREE.Vector2(0.42, 0.56),
-    new THREE.Vector2(0.43, 0.62), new THREE.Vector2(0.36, 0.62), new THREE.Vector2(0.33, 0.46), new THREE.Vector2(0, 0.46),
-  ], 16)), matPropCream, [2.15, 0.14, 0.04]);
-  for (const [fx, fy, fz, fr] of [[0, 0.90, 0, 0.1], [-0.26, 0.84, 0.1, 0.55], [0.26, 0.84, -0.08, -0.55], [0.04, 0.86, 0.24, 0.2]]) {
-    addMesh(shelf1, trackGeo(new THREE.ConeGeometry(0.20, 0.72, 5)), matPropLeaf, [2.15 + fx, fy, 0.04 + fz], [fz * 1.4, 0, fr]);
-  }
+  const matMinionYellow = mToon('#f5d028');
+  const matMinionBlue   = mToon('#285da8');
+  const matMinionPocket = mToon('#1d4682');
+  const matMinionBlack  = mToon('#14141d');
+  const matMinionGoggle = mToon('#c2cbd6');
+  const matMinionWhite  = mToon('#f5f3ed');
+  const matMinionIris   = mToon('#5c3419');
+  const matMinionPupil  = mToon('#0c0a12');
+  const matMinionSpec   = mBasic('#ffffff');
+
+  const addMinionFigurine = (parent, opts) => {
+    const s = opts.scale ?? 0.70;
+    const cylScale = opts.cylScale ?? 1.0;
+    const radiusScale = opts.radiusScale ?? 1.0;
+    const eyes = opts.eyes ?? 2;
+    const hair = opts.hair ?? 'spiky';
+    const [armLRZ, armLRX] = opts.armL ?? [-0.42, -0.14];
+    const [armRRZ, armRRX] = opts.armR ?? [0.42, -0.14];
+
+    const grp = new THREE.Group();
+    grp.name = opts.name || 'minion-figurine';
+    grp.position.set(...opts.pos);
+    grp.rotation.y = opts.rotY ?? 0;
+
+    const bodyR = 0.24 * s * radiusScale;
+    const bodyCyl = 0.42 * s * cylScale;
+    const shoeH = 0.095 * s;
+    const legX = 0.090 * s * radiusScale;
+    const bodyBottomY = 0.165 * s;
+    const bodyCenterY = bodyBottomY + bodyR + bodyCyl * 0.5;
+    const bodyTopY = bodyBottomY + bodyR * 2 + bodyCyl;
+
+    // Boots resting flush at local y = 0 (shelf top surface)
+    for (const side of [-1, 1]) {
+      addRBox(grp, 0.118 * s, shoeH, 0.175 * s, 0.032 * s, matMinionBlack, [side * legX, shoeH * 0.5, 0.030 * s], [0, side * 0.08, 0]);
+      const legH = bodyBottomY - shoeH + 0.10 * s;
+      addMesh(grp, trackGeo(new THREE.CylinderGeometry(0.056 * s, 0.052 * s, legH, 10)), matMinionBlue, [side * legX, shoeH - 0.01 * s + legH * 0.5, 0]);
+    }
+
+    // Yellow capsule body with neat comic ink outline
+    addMesh(grp, trackGeo(new THREE.CapsuleGeometry(bodyR, bodyCyl, 10, 18)), matMinionYellow, [0, bodyCenterY, 0], [0, 0, 0], false, { outlineScale: 1.065 });
+
+    // Blue denim overalls (lower cap + waistband + tight front/back bibs + pocket + straps + buttons)
+    const overallH = Math.max(0.10 * s, bodyCyl * 0.36);
+    const hipY = bodyBottomY + bodyR;
+    addMesh(grp, trackGeo(new THREE.SphereGeometry(bodyR * 1.042, 18, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)), matMinionBlue, [0, hipY, 0], [0, 0, 0], false, { outlineScale: 1.042 });
+    addMesh(grp, trackGeo(new THREE.CylinderGeometry(bodyR * 1.042, bodyR * 1.042, overallH, 18)), matMinionBlue, [0, hipY + overallH * 0.5, 0]);
+    const bibH = Math.max(0.125 * s, bodyCyl * 0.40);
+    const bibY = hipY + overallH + bibH * 0.34;
+    addRBox(grp, bodyR * 1.06, bibH, 0.048 * s, 0.014 * s, matMinionBlue, [0, bibY, bodyR * 0.93]);
+    addRBox(grp, bodyR * 1.06, bibH, 0.048 * s, 0.014 * s, matMinionBlue, [0, bibY, -bodyR * 0.93]);
+    addRBox(grp, bodyR * 0.50, bibH * 0.52, 0.028 * s, 0.008 * s, matMinionPocket, [0, bibY - bibH * 0.06, bodyR * 1.00]);
+    for (const side of [-1, 1]) {
+      addRBox(grp, 0.056 * s, 0.038 * s, bodyR * 1.54, 0.009 * s, matMinionBlue, [side * bodyR * 0.53, bibY + bibH * 0.36, 0], [0.06, side * 0.08, side * -0.18]);
+      addMesh(grp, trackGeo(new THREE.SphereGeometry(0.026 * s, 8, 6)), matMinionBlack, [side * bodyR * 0.40, bibY + bibH * 0.30, bodyR * 1.00]);
+    }
+
+    // Goggle strap & prominent metallic silver goggle(s)
+    const eyeY = hipY + bodyCyl * 0.72 + bodyR * 0.16;
+    addMesh(grp, trackGeo(new THREE.TorusGeometry(bodyR * 1.012, 0.038 * s, 8, 22)), matMinionBlack, [0, eyeY, 0], [Math.PI / 2, 0, 0]);
+    const addEye = (ex, ez, rotY, gR, tube) => {
+      const eg = new THREE.Group();
+      eg.position.set(ex, eyeY, ez);
+      eg.rotation.y = rotY;
+      addMesh(eg, trackGeo(new THREE.CylinderGeometry(gR * 0.98, gR * 0.98, 0.052 * s, 16)), matMinionBlack, [0, 0, -0.008 * s], [Math.PI / 2, 0, 0]);
+      addMesh(eg, trackGeo(new THREE.TorusGeometry(gR, tube, 10, 20)), matMinionGoggle, [0, 0, 0.020 * s]);
+      addMesh(eg, trackGeo(new THREE.CircleGeometry(gR * 0.86, 16)), matMinionWhite, [0, 0, 0.022 * s]);
+      addMesh(eg, trackGeo(new THREE.CircleGeometry(gR * 0.45, 14)), matMinionIris, [0, -0.004 * s, 0.026 * s]);
+      addMesh(eg, trackGeo(new THREE.CircleGeometry(gR * 0.25, 12)), matMinionPupil, [0, -0.004 * s, 0.030 * s]);
+      addMesh(eg, trackGeo(new THREE.CircleGeometry(gR * 0.12, 10)), matMinionSpec, [gR * 0.14, gR * 0.16, 0.034 * s]);
+      grp.add(eg);
+    };
+    if (eyes === 1) {
+      addEye(0, bodyR * 0.99, 0, 0.148 * s * radiusScale, 0.042 * s);
+    } else {
+      addEye(-0.095 * s * radiusScale, bodyR * 0.94, -0.20, 0.095 * s * radiusScale, 0.032 * s);
+      addEye( 0.095 * s * radiusScale, bodyR * 0.94,  0.20, 0.095 * s * radiusScale, 0.032 * s);
+    }
+
+    // Smile arc beneath goggles
+    addMesh(grp, trackGeo(new THREE.TorusGeometry(0.076 * s, 0.014 * s, 6, 12, Math.PI * 0.80)), matMinionBlack, [0, eyeY - 0.155 * s, bodyR * 0.98], [0, 0, Math.PI * 1.10]);
+
+    // Natural playful posed arms + black gloves
+    const armY = hipY + overallH + bibH * 0.20;
+    const armLen = 0.25 * s;
+    const addArm = (side, rz, rx) => {
+      const ag = new THREE.Group();
+      ag.position.set(side * bodyR * 0.94, armY, 0.01 * s);
+      ag.rotation.set(rx, 0, rz);
+      addMesh(ag, trackGeo(new THREE.CylinderGeometry(0.042 * s, 0.036 * s, armLen, 8)), matMinionYellow, [0, -armLen * 0.5, 0], [0, 0, 0], false, { outlineScale: 1.08 });
+      addMesh(ag, trackGeo(new THREE.TorusGeometry(0.044 * s, 0.018 * s, 6, 12)), matMinionBlack, [0, -armLen, 0], [Math.PI / 2, 0, 0]);
+      addMesh(ag, trackGeo(new THREE.SphereGeometry(0.056 * s, 10, 8)), matMinionBlack, [0, -armLen - 0.042 * s, 0]);
+      grp.add(ag);
+    };
+    addArm(-1, armLRZ, armLRX);
+    addArm( 1, armRRZ, armRRX);
+
+    // Distinct hairstyles
+    if (hair === 'spiky') {
+      for (const [hx, hz, rx, rz, hLen] of [
+        [-0.038, 0.01, 0.08, 0.22, 0.115],
+        [ 0.000, -0.02, -0.14, 0.04, 0.130],
+        [ 0.040, 0.02, 0.12, -0.20, 0.108],
+      ]) {
+        addMesh(grp, trackGeo(new THREE.CylinderGeometry(0.006 * s, 0.013 * s, hLen * s, 6)), matMinionBlack, [hx * s, bodyTopY + hLen * s * 0.30, hz * s], [rx, 0, rz]);
+      }
+    } else if (hair === 'parted') {
+      for (const side of [-1, 1]) {
+        addMesh(grp, trackGeo(new THREE.CylinderGeometry(0.006 * s, 0.014 * s, 0.105 * s, 6)), matMinionBlack, [side * 0.038 * s, bodyTopY + 0.014 * s, 0.01 * s], [0.08, 0, side * -0.92]);
+      }
+    }
+
+    parent.add(grp);
+  };
+
+  addMinionFigurine(shelf1, { name: 'minion-kevin',  pos: [0.58, 0.14, 0.08], rotY:  0.22, scale: 0.72, cylScale: 1.24, radiusScale: 0.94, eyes: 2, hair: 'spiky',  armL: [-0.36, -0.10], armR: [2.20, -0.22] });
+  addMinionFigurine(shelf1, { name: 'minion-bob',    pos: [1.06, 0.14, 0.20], rotY: -0.04, scale: 0.64, cylScale: 0.56, radiusScale: 1.08, eyes: 2, hair: 'bald',   armL: [-1.92, -0.28], armR: [1.92, -0.28] });
+  addMinionFigurine(shelf1, { name: 'minion-stuart', pos: [1.54, 0.14, 0.09], rotY: -0.24, scale: 0.68, cylScale: 0.92, radiusScale: 1.00, eyes: 1, hair: 'parted', armL: [-0.46, -0.10], armR: [0.68, -0.30] });
   roomGroup.add(shelf1);
 
   const shelf2 = new THREE.Group(); shelf2.position.set(7.85, 7.65, wallZ + 0.54); shelf2.rotation.z = -0.025;
@@ -2462,12 +2631,12 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
   addMesh(clockGroup, trackGeo(new THREE.SphereGeometry(0.055, 8, 6)), matMetal, [0, 0, 0.11]);
   roomGroup.add(clockGroup);
 
-  addFramedPoster(roomGroup, [-0.55, 3.22, wallZ + 0.02], [0, 0, -0.015], 1.72, 2.38, { name: 'frame-signal',    drawFn: drawDiptychSignal });
-  addFramedPoster(roomGroup, [ 1.78, 3.22, wallZ + 0.02], [0, 0,  0.016], 1.72, 2.38, { name: 'frame-awakening', drawFn: drawDiptychAwakening });
+  addFramedPoster(roomGroup, [-0.55, 3.22, wallZ + 0.02], [0, 0, -0.015], 1.72, 2.38, { name: 'frame-signal',    matBorder: 0, drawFn: drawPosterSpiderMask, texWidth: 768 });
+  addFramedPoster(roomGroup, [ 1.78, 3.22, wallZ + 0.02], [0, 0,  0.016], 1.72, 2.38, { name: 'frame-awakening', matBorder: 0, url: '/intro/room/poster-transformers.jpg', drawFn: drawDiptychAwakening, texWidth: 512 });
 
   const roomAssetBase = '/intro/';
   const ROOM_ART_MANIFEST = {
-    'frame-yuvaan-hero':    { url: null, drawFn: drawPosterSpiderMask, texWidth: 768 },
+    'frame-yuvaan-hero':    { url: `${roomAssetBase}room/poster-got.jpg`, drawFn: drawDiptychSignal, texWidth: 512 },
     'frame-pop-secondary':  { url: `${roomAssetBase}room/poster-pop-naruto.jpg`, drawFn: drawPosterPopPanels, texWidth: 512 },
     'frame-left-secondary': { url: `${roomAssetBase}room/poster-left-bat-signal.jpg`, drawFn: drawPosterBlueprint, texWidth: 512 },
   };
@@ -2482,8 +2651,8 @@ export function createEnvironment({ scene, camera, renderer, config, isMobile })
     : null;
 
   addFramedPoster(roomGroup, [4.85, 4.32, wallZ + 0.02], [0, 0, -0.032], 1.28, 1.68, { name: 'frame-tech-creative', matBorder: 0.10, frameW: 0.11, drawFn: drawPosterSky });
-  addFramedPoster(roomGroup, [10.75, 4.48, wallZ + 0.02], [0, 0,  0.045], 1.80, 2.00, { name: 'frame-ambient-back',  drawFn: drawPosterWave });
-  addFramedPoster(roomGroup, [wallRightX - 0.02, 3.7, -2.4], [0, -Math.PI / 2,  0.03], 2.8, 3.9, { name: 'frame-yuvaan-hero',    ...ROOM_ART_MANIFEST['frame-yuvaan-hero'], ...(heroPreviewUrl ? { url: heroPreviewUrl } : {}) });
+  addFramedPoster(roomGroup, [10.75, 4.48, wallZ + 0.02], [0, 0,  0.045], 1.80, 2.00, { name: 'frame-ambient-back',  url: '/intro/room/poster-pokemon.jpg', drawFn: drawPosterWave, texWidth: 512 });
+  addFramedPoster(roomGroup, [wallRightX - 0.02, 3.7, -2.4], [0, -Math.PI / 2,  0.03], 2.8, 3.9, { name: 'frame-yuvaan-hero',    matBorder: 0, ...ROOM_ART_MANIFEST['frame-yuvaan-hero'], ...(heroPreviewUrl ? { url: heroPreviewUrl } : {}) });
   addFramedPoster(roomGroup, [wallRightX - 0.02, 3.5,  3.8], [0, -Math.PI / 2, -0.04], 2.6, 3.5, { name: 'frame-pop-secondary',  ...ROOM_ART_MANIFEST['frame-pop-secondary'] });
   const pegW = 2.46, pegH = 1.76, pegBoardD = 0.09, pegFrameW = 0.07;
   const pegCanvas = document.createElement('canvas'); pegCanvas.width = 512; pegCanvas.height = 384;

@@ -1,4 +1,4 @@
-import { CLOCK, TRAP } from "./reveal.ts";
+import { CLOCK, LEGACY_CLOCK, TRAP } from "./reveal.ts";
 
 const SEEN_KEY = "yuvaan_intro_seen";
 
@@ -16,4 +16,4 @@ document.documentElement.style.visibility="hidden";
 location.replace("/intro");
 }catch(e){}})()`;
 
-export const hidesSiteChrome = (pathname: string) => pathname.startsWith("/admin") || ["/intro", CLOCK, TRAP].includes(pathname);
+export const hidesSiteChrome = (pathname: string) => pathname.startsWith("/admin") || ["/intro", CLOCK, LEGACY_CLOCK, TRAP].includes(pathname);

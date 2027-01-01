@@ -109,6 +109,6 @@ const LOST: CursorTheme = {
 export const imageOf = (theme: CursorTheme) => `url("data:image/svg+xml,${encodeURIComponent(theme.art)}")`;
 
 export function cursorFor(pathname: string): CursorTheme | null {
-  if (pathname.startsWith("/admin") || pathname === "/doomsday" || pathname === "/doom") return null;
+  if (pathname.startsWith("/admin") || pathname === "/clock" || pathname === "/doomsday" || pathname === "/doom") return null;
   return Object.hasOwn(CURSORS, pathname) ? CURSORS[pathname] : LOST;
 }

@@ -13,8 +13,17 @@ import { preloadHome } from "./preloadHome";
 import styles from "./intro.module.css";
 
 type Sound = ReturnType<typeof createSound>;
+type SoundState = "off" | "on" | "blocked" | "error";
 
 const SOUND_KEY = "yuvaan_intro_sound";
+const MOBILE_LOADER_QUERY = "(max-width: 768px), (max-height: 500px) and (orientation: landscape)";
+const MOBILE_LOADER_MIN_MS = 4800;
+const SOUND_LABELS: Record<SoundState, { aria: string; title: string }> = {
+  off: { aria: "Turn sound on", title: "Sound off" },
+  on: { aria: "Turn sound off", title: "Sound on" },
+  blocked: { aria: "Tap to enable sound (blocked by browser)", title: "Tap to enable sound" },
+  error: { aria: "Sound unavailable", title: "Sound unavailable" },
+};
 const LOAD_STEPS = 10;
 const OBJECTS = [["lamp", "Desk lamp"], ["monitor", "Monitor"], ["mug", "Coffee mug"]] as const;
 const STORY = [
@@ -23,6 +32,14 @@ const STORY = [
   "The Wild Cards. A runway, a playground game where nobody dares move, and a talent nobody saw coming.",
   "Your Turn. The rift is open and the crowd is already walking in. The last panel is left for you.",
 ];
+
+function readSoundPref(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
 
 function rememberSound(on: boolean) {
   try {
@@ -40,22 +57,28 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
   const cta = useRef<HTMLDivElement>(null);
   const book = useRef<ComicBookExperience | null>(null);
   const sound = useRef<Sound | null>(null);
+  const wantsSoundRef = useRef(true);
+  const unlockAttachedRef = useRef(false);
   const [loaded, setLoaded] = useState(0);
   const [ready, setReady] = useState(false);
   const [chapter, setChapter] = useState("PROLOGUE");
   const [started, setStarted] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundState, setSoundState] = useState<SoundState>("off");
+  const detachUnlockRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const host = stage.current;
     if (!host) return;
     const root = document.documentElement;
     const textures: { dispose: () => void }[] = [];
+    const mountTimeMs = performance.now();
+    const minLoaderMs = window.matchMedia(MOBILE_LOADER_QUERY).matches ? MOBILE_LOADER_MIN_MS : 0;
     let cancelled = false;
     let preloaded = false;
-    let wantsSound = false;
     let steps = 0;
+    let readyTimer: ReturnType<typeof setTimeout> | null = null;
+    wantsSoundRef.current = readSoundPref();
 
     const canvas = document.createElement("canvas");
     canvas.className = styles.canvas;
@@ -73,17 +96,29 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
       markIntroSeen();
       router.replace("/");
     };
-    const resumeSound = (event: Event) => {
-      if ((event.target as Element).closest?.("#intro-sound")) return;
-      try {
-        if (localStorage.getItem(SOUND_KEY) !== "on") return;
-      } catch {
-        return;
-      }
-      wantsSound = true;
-      sound.current?.setEnabled(true);
-      setSoundOn(true);
+    const finishLoading = () => {
+      if (cancelled) return;
+      setReady(true);
+      root.classList.remove(styles.loading);
     };
+    const resumeSound = (event: Event) => {
+      if (cancelled || !wantsSoundRef.current) return;
+      if ((event.target as Element | null)?.closest?.("#intro-sound, a[href]")) return;
+      sound.current?.setEnabled(true);
+    };
+    const detachUnlock = () => {
+      if (!unlockAttachedRef.current) return;
+      window.removeEventListener("pointerdown", resumeSound);
+      window.removeEventListener("keydown", resumeSound);
+      unlockAttachedRef.current = false;
+    };
+    const attachUnlock = () => {
+      if (cancelled || unlockAttachedRef.current || !wantsSoundRef.current) return;
+      window.addEventListener("pointerdown", resumeSound, { passive: true });
+      window.addEventListener("keydown", resumeSound, { passive: true });
+      unlockAttachedRef.current = true;
+    };
+    detachUnlockRef.current = detachUnlock;
 
     const start = async () => {
       if (!readWebGLSupport()) return leave();
@@ -96,6 +131,14 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
       ]);
       if (cancelled) return;
       step();
+      sound.current = makeSound({
+        onStateChange: (next: SoundState) => {
+          if (cancelled) return;
+          setSoundState(next);
+          if (next === "on" || next === "off" || next === "error") detachUnlock();
+          else if (next === "blocked" && wantsSoundRef.current) attachUnlock();
+        },
+      });
       const [pages] = await Promise.all([
         loadComicTextures(PAGE_MANIFEST, { onStep: step, isCancelled: () => cancelled }),
         ...ROOM_IMAGES.map((src) => preloadImage(src).then(step)),
@@ -105,8 +148,7 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
       await new Promise((resolve) => setTimeout(resolve, 30));
       if (cancelled) return;
 
-      sound.current = makeSound();
-      if (wantsSound) sound.current.setEnabled(true);
+      if (wantsSoundRef.current) sound.current.setEnabled(true);
       book.current = new Book({
         canvas,
         scrollTrack: track.current,
@@ -134,15 +176,20 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
         onFirstFrame: () => {
           if (cancelled) return;
           step();
-          setReady(true);
-          root.classList.remove(styles.loading);
+          if (minLoaderMs > 0) {
+            const remaining = minLoaderMs - (performance.now() - mountTimeMs);
+            if (remaining > 0) {
+              readyTimer = setTimeout(finishLoading, remaining);
+              return;
+            }
+          }
+          finishLoading();
         },
       });
       book.current.markAllTexturesReady(Math.round(performance.now() - startTimeMs));
     };
 
-    window.addEventListener("pointerdown", resumeSound, { once: true });
-    window.addEventListener("keydown", resumeSound, { once: true });
+    if (wantsSoundRef.current) attachUnlock();
     start().catch((error) => {
       console.error("Intro failed to start", error);
       leave();
@@ -150,8 +197,9 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
 
     return () => {
       cancelled = true;
-      window.removeEventListener("pointerdown", resumeSound);
-      window.removeEventListener("keydown", resumeSound);
+      if (readyTimer !== null) clearTimeout(readyTimer);
+      detachUnlock();
+      detachUnlockRef.current = null;
       book.current?.dispose();
       book.current = null;
       sound.current?.dispose();
@@ -163,9 +211,13 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
   }, [router]);
 
   const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
+    const next = soundState !== "on";
+    wantsSoundRef.current = next;
     rememberSound(next);
+    if (!next) {
+      detachUnlockRef.current?.();
+      setSoundState("off");
+    }
     sound.current?.setEnabled(next);
   };
   const enter = () => {
@@ -173,6 +225,8 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
     sound.current?.play("enter");
   };
   const percent = Math.min(100, Math.round((loaded / LOAD_STEPS) * 100));
+  const soundOn = soundState === "on";
+  const soundLabel = SOUND_LABELS[soundState];
 
   return (
     <div className={`${styles.page} ${fontClass}`}>
@@ -192,6 +246,12 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
           </div>
           <p className={styles.loaderNote}><span>Loading</span><span>{percent}%</span></p>
         </div>
+        <div className={styles.desktopHint}>
+          <p className={styles.desktopHintEyebrow}>FOR THE BEST EXPERIENCE</p>
+          <p className={styles.desktopHintTitle}>VIEW THE YUVAAN WEBSITE ON DESKTOP</p>
+          <p className={styles.desktopHintRule} aria-hidden="true" />
+          <p className={styles.desktopHintBody}>Some experiences are best enjoyed on a larger screen.</p>
+        </div>
       </div>
 
       <div className={styles.hud}>
@@ -202,7 +262,7 @@ export function IntroExperience({ fontClass }: { fontClass: string }) {
           </div>
         </div>
         <div className={styles.topRight}>
-          <button id="intro-sound" type="button" onClick={toggleSound} aria-pressed={soundOn} aria-label="Sound"
+          <button id="intro-sound" type="button" onClick={toggleSound} data-state={soundState} aria-pressed={soundOn} aria-label={soundLabel.aria} title={soundLabel.title}
             className={`${styles.button} ${styles.sound}`} hidden={!ready}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />

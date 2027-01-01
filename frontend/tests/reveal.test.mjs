@@ -4,8 +4,12 @@ import { isOpen, lockedRoute, REVEAL_AT } from '../lib/reveal.ts';
 
 const before = REVEAL_AT - 1;
 
-test('the reveal is midnight in Guwahati on 14 January 2027', () => {
-  assert.equal(new Date(REVEAL_AT).toISOString(), '2027-01-13T18:30:00.000Z');
+test('the reveal is 6:30 PM IST in Guwahati on 14 January 2027', () => {
+  assert.equal(new Date(REVEAL_AT).toISOString(), '2027-01-14T13:00:00.000Z');
+  assert.equal(isOpen({ now: REVEAL_AT - 1000, host: 'www.yuvaan.org.in', env: { NODE_ENV: 'production' } }), false);
+  assert.equal(isOpen({ now: REVEAL_AT - 1, host: 'www.yuvaan.org.in', env: { NODE_ENV: 'production' } }), false);
+  assert.equal(isOpen({ now: REVEAL_AT, host: 'www.yuvaan.org.in', env: { NODE_ENV: 'production' } }), true);
+  assert.equal(isOpen({ now: REVEAL_AT + 1000, host: 'www.yuvaan.org.in', env: { NODE_ENV: 'production' } }), true);
 });
 
 test('hosted sites stay shut until the reveal, whatever host they are asked for', () => {
@@ -25,8 +29,9 @@ test('developers keep the site open on their own machine and can rehearse the lo
 });
 
 test('locked links lead to the clock, to Doom or nowhere', () => {
-  for (const path of ['/intro', '/doomsday', '/doom', '/admin', '/robots.txt']) assert.equal(lockedRoute(path), 'show');
+  for (const path of ['/intro', '/clock', '/doom', '/admin', '/robots.txt']) assert.equal(lockedRoute(path), 'show');
   assert.equal(lockedRoute('/'), 'clock');
+  assert.equal(lockedRoute('/doomsday'), 'clock');
   assert.equal(lockedRoute('/api/v1/auth/login'), 'refuse');
   for (const path of ['/about', '/about.rsc', '/administrator', '/introduction', '/events', '/nothing']) assert.equal(lockedRoute(path), 'trap');
 });
